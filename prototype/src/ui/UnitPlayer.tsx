@@ -1,0 +1,699 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowUp, ArrowDown, Play, Sparkles, Trophy, RotateCcw } from 'lucide-react';
+import { UnitLogicSpec, StepCard } from '../core/schema';
+import { CounterJarEngine } from '../engines/CounterJarEngine';
+import { SplitterEngine } from '../engines/SplitterEngine';
+import { CheckDrawer } from './CheckDrawer';
+import { StepCardDock } from './StepCardDock';
+
+type Phase =
+  | 'OPENING_PLAY'
+  | 'OPENING_NOTICE'
+  | 'OPENING_PREDICT'
+  | 'OPENING_NAME'
+  | 'LESSON_SIM'
+  | 'LESSON_CHECK'
+  | 'ASSEMBLE'
+  | 'TEST'
+  | 'CHECKPOINT'
+  | 'COMPLETE';
+
+interface UnitPlayerProps {
+  unit: UnitLogicSpec;
+  onExit: () => void;
+  onEarnXp: (amount: number) => void;
+  onUnlockStep: (stepId: string) => void;
+  onComplete: (unitId: string, xpEarned: number) => void;
+}
+
+export const UnitPlayer: React.FC<UnitPlayerProps> = ({
+  unit,
+  onExit,
+  onEarnXp,
+  onUnlockStep,
+  onComplete,
+}) => {
+  const [phase, setPhase] = useState<Phase>('OPENING_PLAY');
+  const [playGoalMet, setPlayGoalMet] = useState(false);
+
+  // Predict state
+  const [predictPick, setPredictPick] = useState<string | null>(null);
+  const [predictVerified, setPredictVerified] = useState(false);
+
+  // Lesson & check indices
+  const [lessonIdx, setLessonIdx] = useState(0);
+  const [checkIdx, setCheckIdx] = useState(0);
+  const [lessonSimDone, setLessonSimDone] = useState(false);
+  const [deriveDone, setDeriveDone] = useState(false);
+
+  // Unlocked step cards
+  const [unlockedStepIds, setUnlockedStepIds] = useState<string[]>([]);
+
+  // Assemble state
+  const [assembleIds, setAssembleIds] = useState<string[]>(() =>
+    unit.steps.toReversed().map((s) => s.id),
+  );
+  const [assembleError, setAssembleError] = useState<string | null>(null);
+  const [activeStepAction, setActiveStepAction] = useState<string | null>(null);
+  const [assemblePassed, setAssemblePassed] = useState(false);
+
+  // Test cases state
+  const [testIdx, setTestIdx] = useState(0);
+  const [testPick, setTestPick] = useState<string | null>(null);
+  const [testRunDone, setTestRunDone] = useState(false);
+
+  // Checkpoint state
+  const [cpIdx, setCpIdx] = useState(0);
+
+  // Replay banner & non-punitive mastery combo
+  const [replayBanner, setReplayBanner] = useState<string | null>(null);
+  const [combo, setCombo] = useState(0);
+
+  const currentLesson = unit.lessons[lessonIdx];
+  const unlockedSteps = unit.steps.filter(
+    (s) => !s.isDistractor && unlockedStepIds.includes(s.id),
+  );
+
+  const unlockStep = (stepId: string) => {
+    setUnlockedStepIds((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
+    onUnlockStep(stepId);
+  };
+
+  const renderSim = (
+    simMode: string,
+    simConfig?: Record<string, unknown>,
+    testResult?: { label: string; passed: boolean } | null,
+  ) => {
+    const common = {
+      mode: simMode,
+      config: simConfig,
+      activeStepAction,
+      assembleError,
+      testResult,
+      onGoalReached: () => {
+        if (phase === 'OPENING_PLAY' && !playGoalMet) {
+          setPlayGoalMet(true);
+          onEarnXp(5);
+        }
+        if (phase === 'LESSON_SIM' && !lessonSimDone) {
+          setLessonSimDone(true);
+          onEarnXp(5);
+        }
+      },
+    };
+    return unit.engine === 'counter-jar' ? (
+      <CounterJarEngine {...common} />
+    ) : (
+      <SplitterEngine {...common} />
+    );
+  };
+
+  const handleWrongAnswer = (stepId: string, replayNote: string) => {
+    setCombo(0);
+    setReplayBanner(`Replaying step ${stepId}: ${replayNote}`);
+  };
+
+  const awardCheckXp = () => {
+    const nextCombo = combo + 1;
+    setCombo(nextCombo);
+    const bonus = nextCombo >= 2 ? 5 : 0;
+    onEarnXp(10 + bonus);
+  };
+
+  const handleRunAssemble = () => {
+    setAssembleError(null);
+    const canonical = unit.steps
+      .filter((s) => !s.isDistractor)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((s) => s.id);
+
+    // Check distractor
+    if (assembleIds.some((id) => unit.steps.find((s) => s.id === id)?.isDistractor)) {
+      setAssembleError(
+        unit.assemble.wrongOrderErrors['distractor-included'] ||
+          'Remove the extra distractor card first!',
+      );
+      return;
+    }
+
+    // Unit-specific helpful errors
+    if (unit.id === 'unit-00') {
+      const s1 = assembleIds.indexOf('u0-s1');
+      const s2 = assembleIds.indexOf('u0-s2');
+      const s3 = assembleIds.indexOf('u0-s3');
+      if (s3 < s1) {
+        setAssembleError(unit.assemble.wrongOrderErrors['solve-before-restate']);
+        return;
+      }
+      if (s3 < s2) {
+        setAssembleError(unit.assemble.wrongOrderErrors['solve-before-inputs']);
+        return;
+      }
+    }
+
+    if (unit.id === 'unit-01') {
+      const s1 = assembleIds.indexOf('u1-s1');
+      const s2 = assembleIds.indexOf('u1-s2');
+      const s3 = assembleIds.indexOf('u1-s3');
+      if (s2 < s1) {
+        setAssembleError(unit.assemble.wrongOrderErrors['pair-before-take']);
+        return;
+      }
+      if (s3 < s2) {
+        setAssembleError(unit.assemble.wrongOrderErrors['decide-before-pair']);
+        return;
+      }
+    }
+
+    const isExact =
+      assembleIds.length === canonical.length &&
+      canonical.every((id, idx) => assembleIds[idx] === id);
+
+    if (!isExact) {
+      setAssembleError('Not quite in order yet — try swapping the cards.');
+      return;
+    }
+
+    // Animate step execution
+    setActiveStepAction(unit.steps[0]?.text ?? 'Step 1');
+    setTimeout(() => {
+      setActiveStepAction(null);
+      setAssemblePassed(true);
+      onEarnXp(15);
+    }, 650);
+  };
+
+  const moveAssemble = (idx: number, dir: -1 | 1) => {
+    const next = [...assembleIds];
+    const target = idx + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setAssembleIds(next);
+    setAssembleError(null);
+  };
+
+  const toggleAssembleCard = (id: string) => {
+    setAssembleError(null);
+    setAssembleIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  // Progress bar percentage
+  const phaseOrder: Phase[] = [
+    'OPENING_PLAY',
+    'OPENING_NOTICE',
+    'OPENING_PREDICT',
+    'OPENING_NAME',
+    'LESSON_SIM',
+    'LESSON_CHECK',
+    'ASSEMBLE',
+    'TEST',
+    'CHECKPOINT',
+    'COMPLETE',
+  ];
+  const pct = Math.round(((phaseOrder.indexOf(phase) + 1) / phaseOrder.length) * 100);
+
+  return (
+    <div className="flex-1 flex flex-col justify-between gap-3 pb-4">
+      <div className="flex flex-col gap-3">
+      {/* Top Bar */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onExit}
+          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          aria-label="Back to map"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <div className="flex-1 h-3 bg-slate-200 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <span className="text-xs font-extrabold text-slate-500">U{unit.number}</span>
+        {combo >= 2 && (
+          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold animate-pop">
+            Sharp Thinker ×{combo}
+          </span>
+        )}
+      </div>
+
+      {/* Replay Banner */}
+      {replayBanner && (
+        <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 flex items-center justify-between gap-2 animate-pop">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{replayBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplayBanner(null)}
+            className="text-amber-700 underline text-[11px]"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* PHASE: OPENING PLAY */}
+      {phase === 'OPENING_PLAY' && (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {unit.opening.playSay}
+          </div>
+          {renderSim(unit.opening.playConfig.mode as string, unit.opening.playConfig)}
+          <button
+            type="button"
+            disabled={!playGoalMet}
+            onClick={() => setPhase('OPENING_NOTICE')}
+            className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] disabled:opacity-40"
+          >
+            Continue
+          </button>
+        </div>
+      )}
+
+      {/* PHASE: OPENING NOTICE */}
+      {phase === 'OPENING_NOTICE' && (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {unit.opening.noticeSay}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>{unit.storyTheme}</span>
+            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold">
+              {unit.engine === 'counter-jar' ? '₹40 Jar vs Tray' : '6, 7, 4, 9 Laddoos'}
+            </span>
+          </div>
+          <CheckDrawer
+            question={unit.opening.noticeQuestion}
+            onCorrect={() => {
+              setReplayBanner(null);
+              onEarnXp(10);
+              setPhase('OPENING_PREDICT');
+            }}
+            onWrong={handleWrongAnswer}
+          />
+        </div>
+      )}
+
+      {/* PHASE: OPENING PREDICT */}
+      {phase === 'OPENING_PREDICT' && (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {unit.opening.predictSay}
+          </div>
+          {unit.engine === 'counter-jar' ? (
+            renderSim('canteen-predict')
+          ) : (
+            <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 flex items-center justify-center gap-2">
+              <span className="text-xl">🟠🟠🟠🟠🟠🟠🟠🟠</span>
+              <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-2 py-1 rounded-lg">
+                Box of 8
+              </span>
+            </div>
+          )}
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 flex flex-col gap-3">
+            <p className="text-sm font-bold text-slate-800">
+              {unit.opening.predictCase.predictQuestion}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {unit.opening.predictCase.predictOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={predictVerified}
+                  onClick={() => setPredictPick(opt.id)}
+                  className={`py-2.5 rounded-xl border-2 font-extrabold text-sm ${
+                    predictPick === opt.id
+                      ? 'border-sky-500 bg-sky-50 text-sky-900'
+                      : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {!predictVerified ? (
+              <button
+                type="button"
+                disabled={!predictPick}
+                onClick={() => {
+                  setPredictVerified(true);
+                  onEarnXp(predictPick === unit.opening.predictCase.correctOptionId ? 10 : 5);
+                }}
+                className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] disabled:opacity-40"
+              >
+                Run Sim to Check
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2 animate-pop">
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs font-bold text-emerald-900">
+                  Sim output: <strong>{unit.opening.predictCase.expectedOutput}</strong> —{' '}
+                  {predictPick === unit.opening.predictCase.correctOptionId
+                    ? 'Great prediction!'
+                    : 'Good try—now you see why!'}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPhase('OPENING_NAME')}
+                  className="w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
+                >
+                  Continue
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PHASE: OPENING NAME IT */}
+      {phase === 'OPENING_NAME' && (
+        <div className="flex flex-col gap-4">
+          <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 flex flex-col gap-2 animate-pop">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+              <Sparkles className="w-4 h-4" />
+              <span>Name It</span>
+            </div>
+            <p className="text-base font-extrabold text-emerald-950">
+              {unit.opening.nameSay}
+            </p>
+            <p className="text-xs font-semibold text-emerald-800 mt-1">
+              {unit.opening.deriveSay}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLessonIdx(0);
+              setLessonSimDone(false);
+              setDeriveDone(false);
+              setPhase('LESSON_SIM');
+            }}
+            className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
+          >
+            Derive Step 1
+          </button>
+        </div>
+      )}
+
+      {/* PHASE: LESSON SIM */}
+      {phase === 'LESSON_SIM' && currentLesson && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-sky-600">
+              {currentLesson.title}
+            </span>
+          </div>
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {currentLesson.say}
+          </div>
+          {renderSim(currentLesson.simMode, currentLesson.simConfig)}
+
+          {currentLesson.deriveCheck && (lessonSimDone || currentLesson.simMode === 'question-card') && !deriveDone ? (
+            <CheckDrawer
+              question={currentLesson.deriveCheck}
+              onCorrect={() => {
+                setDeriveDone(true);
+                unlockStep(currentLesson.stepId);
+              }}
+              onWrong={handleWrongAnswer}
+            />
+          ) : (
+            <button
+              type="button"
+              disabled={!lessonSimDone && currentLesson.simMode !== 'question-card'}
+              onClick={() => {
+                unlockStep(currentLesson.stepId);
+                setCheckIdx(0);
+                setReplayBanner(null);
+                setPhase('LESSON_CHECK');
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] disabled:opacity-40"
+            >
+              Start Quick Check
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* PHASE: LESSON CHECK */}
+      {phase === 'LESSON_CHECK' && currentLesson && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
+            <span>{currentLesson.title} • Quick Check</span>
+            <span>
+              {checkIdx + 1} / {currentLesson.checks.length}
+            </span>
+          </div>
+          <CheckDrawer
+            question={currentLesson.checks[checkIdx]}
+            onWrong={handleWrongAnswer}
+            onCorrect={() => {
+              setReplayBanner(null);
+              awardCheckXp();
+              if (checkIdx + 1 < currentLesson.checks.length) {
+                setCheckIdx((i) => i + 1);
+              } else if (lessonIdx + 1 < unit.lessons.length) {
+                setLessonIdx((i) => i + 1);
+                setLessonSimDone(false);
+                setDeriveDone(false);
+                setPhase('LESSON_SIM');
+              } else {
+                setPhase('ASSEMBLE');
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {/* PHASE: ASSEMBLE */}
+      {phase === 'ASSEMBLE' && (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {unit.assemble.say}
+          </div>
+          {renderSim('assemble')}
+
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-3 flex flex-col gap-2">
+            <span className="text-xs font-extrabold uppercase text-slate-500">
+              Your Algorithm ({assembleIds.length} cards)
+            </span>
+            {assembleIds.map((id, idx) => {
+              const card: StepCard | undefined = unit.steps.find((s) => s.id === id);
+              if (!card) return null;
+              return (
+                <div
+                  key={id}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 ${
+                    card.isDistractor
+                      ? 'border-amber-300 bg-amber-50'
+                      : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <span className="text-xs font-bold text-slate-800">{card.text}</span>
+                  <div className="flex gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveAssemble(idx, -1)}
+                      className="p-1 rounded-lg bg-white border border-slate-200 disabled:opacity-30"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === assembleIds.length - 1}
+                      onClick={() => moveAssemble(idx, 1)}
+                      className="p-1 rounded-lg bg-white border border-slate-200 disabled:opacity-30"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    {card.isDistractor && (
+                      <button
+                        type="button"
+                        onClick={() => toggleAssembleCard(id)}
+                        className="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-extrabold"
+                      >
+                        Bin
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {!assemblePassed ? (
+            <button
+              type="button"
+              onClick={handleRunAssemble}
+              className="w-full py-3 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] flex items-center justify-center gap-2"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Run Steps</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTestIdx(0);
+                setTestPick(null);
+                setTestRunDone(false);
+                setPhase('TEST');
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] animate-pop"
+            >
+              Steps Work! Go to Test Cases
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* PHASE: TEST */}
+      {phase === 'TEST' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
+            <span>Test Your Steps</span>
+            <div className="flex items-center gap-2">
+              {unit.testCases[testIdx].id === 'u1-t4' && (
+                <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold">
+                  Mystery Curveball • +15 XP
+                </span>
+              )}
+              <span>
+                {testIdx + 1} / {unit.testCases.length}
+              </span>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
+            {unit.testCases[testIdx].story}
+          </div>
+          {renderSim(
+            'test',
+            undefined,
+            testRunDone
+              ? { label: unit.testCases[testIdx].expectedOutput, passed: true }
+              : null,
+          )}
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 flex flex-col gap-3">
+            <p className="text-sm font-bold text-slate-800">
+              {unit.testCases[testIdx].predictQuestion}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {unit.testCases[testIdx].predictOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={testRunDone}
+                  onClick={() => setTestPick(opt.id)}
+                  className={`py-2 rounded-xl border-2 font-extrabold text-sm ${
+                    testPick === opt.id
+                      ? 'border-sky-500 bg-sky-50 text-sky-900'
+                      : 'border-slate-200 text-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {!testRunDone ? (
+              <button
+                type="button"
+                disabled={!testPick}
+                onClick={() => {
+                  setTestRunDone(true);
+                  onEarnXp(unit.testCases[testIdx].id === 'u1-t4' ? 15 : 5);
+                }}
+                className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] disabled:opacity-40"
+              >
+                Run Steps
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (testIdx + 1 < unit.testCases.length) {
+                    setTestIdx((i) => i + 1);
+                    setTestPick(null);
+                    setTestRunDone(false);
+                  } else {
+                    setCpIdx(0);
+                    setPhase('CHECKPOINT');
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
+              >
+                Continue
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PHASE: CHECKPOINT */}
+      {phase === 'CHECKPOINT' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs font-extrabold text-amber-600 uppercase tracking-wider">
+            <span>Unit {unit.number} Checkpoint</span>
+            <span>
+              {cpIdx + 1} / {unit.checkpoint.length}
+            </span>
+          </div>
+          <CheckDrawer
+            question={unit.checkpoint[cpIdx]}
+            onWrong={handleWrongAnswer}
+            onCorrect={() => {
+              setReplayBanner(null);
+              onEarnXp(10);
+              if (cpIdx + 1 < unit.checkpoint.length) {
+                setCpIdx((i) => i + 1);
+              } else {
+                setPhase('COMPLETE');
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {/* PHASE: COMPLETE */}
+      {phase === 'COMPLETE' && (
+        <div className="rounded-3xl border-2 border-emerald-300 bg-white p-6 text-center flex flex-col items-center gap-3 animate-pop">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <Trophy className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-extrabold text-slate-900">
+            Unit {unit.number} Complete!
+          </h2>
+          <p className="text-sm text-slate-600">
+            You derived the steps yourself and proved them on the simulator.
+          </p>
+          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+            +25 XP Completion Bonus
+          </span>
+          <button
+            type="button"
+            onClick={() => onComplete(unit.id, 25)}
+            className="w-full mt-2 py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
+          >
+            Back to Ladder Map
+          </button>
+        </div>
+      )}
+
+      </div>
+
+      {/* Step Card Dock (anchored above thumb nav once any step is unlocked) */}
+      {phase !== 'COMPLETE' && (
+        <StepCardDock
+          unlockedSteps={unlockedSteps}
+          showFlowchartToggle={unit.id === 'unit-01' && unlockedSteps.length === 3}
+          unitId={unit.id}
+        />
+      )}
+    </div>
+  );
+};
