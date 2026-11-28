@@ -8,7 +8,7 @@ export const UNIT_0: UnitLogicSpec = {
   stage: 'intro',
   newSkill: 'read-restate',
   engine: 'counter-jar',
-  storyTheme: 'Canteen, attendance & cricket',
+  storyTheme: "Riya's school canteen",
   opening: {
     playSay:
       "Riya has four ₹10 coins in her jar. Tap food onto the tray, then tap Pay to see if her coins cover it.",
