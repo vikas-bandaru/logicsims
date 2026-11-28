@@ -227,7 +227,7 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
     return (
       <div className="rounded-2xl border-2 border-sky-200 bg-sky-50/70 p-5 text-center">
         <span className="text-[11px] font-extrabold uppercase tracking-widest text-sky-600">
-          Question Card
+          Example Story
         </span>
         <p className="mt-2 text-base font-bold text-slate-800">{cardText}</p>
       </div>
@@ -237,6 +237,9 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
   if (mode === 'attendance-jar') {
     const target = (config.daysNeeded as number) ?? 15;
     const maxDays = (config.daysCame as number) ?? 16;
+    const storyLine =
+      (config.storyLine as string) ||
+      `Arjun needs ${target} days to write his exam. He came for ${maxDays} days.`;
 
     const dropAll = () => {
       setStickers(maxDays);
@@ -253,16 +256,19 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
 
     return (
       <div className="flex flex-col items-center gap-3 w-full">
+        <div className="w-full rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-bold text-amber-950 text-center">
+          {storyLine}
+        </div>
         <div className="relative w-full max-w-xs rounded-2xl border-2 border-slate-300 bg-white p-4 pt-6 flex flex-col items-center">
           <div className="w-full border-t-2 border-dashed border-emerald-500 relative mb-2">
             <span className="absolute -top-3 right-0 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
-              15 days needed
+              {target} days needed
             </span>
           </div>
           {renderDotRows(stickers, 'bg-sky-400 border-sky-500')}
           <div className="mt-3 flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500">
-              Stickers in jar: {stickers} / {maxDays}
+              Days in jar: {stickers} / {maxDays}
             </span>
             {stickers >= target && (
               <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-xs font-extrabold animate-pop">
@@ -278,7 +284,7 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
             disabled={stickers >= maxDays}
             className="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold shadow-[0_3px_0_0_#0284c7] active:translate-y-0.5 active:shadow-none disabled:opacity-40"
           >
-            + Drop 4 Stickers
+            + Add 4 Days
           </button>
           <button
             type="button"
@@ -286,7 +292,7 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
             disabled={stickers >= maxDays}
             className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-40"
           >
-            Fill All 16
+            Fill All {maxDays} Days
           </button>
         </div>
       </div>
@@ -356,7 +362,23 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
     );
   }
 
-  // Assemble / Test / Replay view
+  // Assemble / Test / Replay view (dynamically driven by config.testInput)
+  const testInput = (config.testInput as Record<string, unknown> | undefined) ?? undefined;
+  const leftLabel = testInput
+    ? typeof testInput.coins === 'number'
+      ? `Jar: ₹${testInput.coins}`
+      : typeof testInput.target === 'number'
+      ? `Target: ${testInput.target} runs`
+      : 'Jar'
+    : 'Jar: ₹40';
+  const rightLabel = testInput
+    ? Array.isArray(testInput.costs)
+      ? (testInput.costs as number[]).map((c) => `₹${c}`).join(' + ')
+      : Array.isArray(testInput.runs)
+      ? (testInput.runs as number[]).map((r) => `${r} runs`).join(' + ')
+      : 'Items'
+    : 'Samosa ₹15 + Juice ₹20';
+
   return (
     <div
       className={`rounded-2xl border-2 p-4 bg-white flex flex-col items-center gap-3 transition-all ${
@@ -369,15 +391,20 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
       </div>
 
       {assembleError ? (
-        <div className="flex items-center gap-2 text-rose-700 font-bold text-sm py-3">
+        <div className="flex items-center gap-2 text-rose-700 font-bold text-sm py-3 text-center">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{assembleError}</span>
         </div>
       ) : activeStepAction ? (
-        <div className="py-2 text-center animate-pop">
+        <div className="py-2 text-center animate-pop flex flex-col items-center gap-1.5">
           <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">
-            Running step: {activeStepAction}
+            Running: {activeStepAction}
           </span>
+          <div className="flex gap-2 items-center text-xs font-bold text-slate-500">
+            <span>{leftLabel}</span>
+            <span>→</span>
+            <span>{rightLabel}</span>
+          </div>
         </div>
       ) : testResult ? (
         <div className="flex items-center gap-2 text-emerald-700 font-extrabold text-sm py-2 animate-pop">
@@ -387,11 +414,11 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
       ) : (
         <div className="flex gap-3 items-center py-2">
           <div className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs">
-            Jar: ₹40
+            {leftLabel}
           </div>
           <span className="text-slate-400">→</span>
           <div className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
-            Samosa ₹15 + Juice ₹20
+            {rightLabel}
           </div>
         </div>
       )}

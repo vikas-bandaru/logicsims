@@ -52,19 +52,19 @@ export const UNIT_1: UnitLogicSpec = {
     {
       id: 'u1-s1',
       orderIndex: 0,
-      text: '1. Take the number.',
+      text: 'Take the number.',
       simAction: 'take-number',
     },
     {
       id: 'u1-s2',
       orderIndex: 1,
-      text: '2. Pair them up, two at a time.',
+      text: 'Pair them up, two at a time.',
       simAction: 'pair-up',
     },
     {
       id: 'u1-s3',
       orderIndex: 2,
-      text: "3. If one is left over, it's odd. If none is left, it's even.",
+      text: "If one is left over, it's odd. If none is left, it's even.",
       simAction: 'decide',
     },
     {
@@ -361,11 +361,11 @@ export const UNIT_1: UnitLogicSpec = {
       stepId: 'u1-s3',
       tag: 'NEW',
       type: 'order',
-      prompt: 'Order the three steps for Even or Odd:',
+      prompt: 'Arrange the three steps for Even or Odd in the right order:',
       options: [
-        { id: 'u1-s1', label: '1. Take the number.' },
-        { id: 'u1-s2', label: '2. Pair them up, two at a time.' },
-        { id: 'u1-s3', label: "3. If one is left over, it's odd. If none is left, it's even." },
+        { id: 'u1-s1', label: 'Take the number.' },
+        { id: 'u1-s2', label: 'Pair them up, two at a time.' },
+        { id: 'u1-s3', label: "If one is left over, it's odd. If none is left, it's even." },
       ],
       correctAnswer: ['u1-s1', 'u1-s2', 'u1-s3'],
       replayNote: 'Take number → Pair up → Decide from leftover.',
