@@ -1,0 +1,279 @@
+import React from 'react';
+import { Lock, Sparkles, CheckCircle2 } from 'lucide-react';
+import { LearnerProgress } from '../core/progressStore';
+
+interface BadgesViewProps {
+  progress: LearnerProgress;
+}
+
+interface BadgeDef {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progressText: string;
+  progressPct: number;
+  gradient: string;
+  ringColor: string;
+  renderEmblem: (unlocked: boolean) => React.ReactNode;
+}
+
+export const BadgesView: React.FC<BadgesViewProps> = ({ progress }) => {
+  const u0Done = progress.completedUnits.includes('unit-00');
+  const u1Done = progress.completedUnits.includes('unit-01');
+  const xpPct = Math.min(100, Math.round((progress.xp / 100) * 100));
+  const streakPct = Math.min(100, Math.round((progress.streak / 3) * 100));
+
+  const badges: BadgeDef[] = [
+    {
+      id: 'algo-thinker',
+      title: 'Algorithm Thinker',
+      description: 'Complete Unit 0: Read, Inputs/Output, Solve by Hand.',
+      unlocked: u0Done,
+      progressText: u0Done ? 'Earned!' : 'Complete Unit 0',
+      progressPct: u0Done ? 100 : 0,
+      gradient: 'from-amber-400 to-orange-500',
+      ringColor: 'border-amber-300 bg-amber-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <rect
+            x="16"
+            y="18"
+            width="32"
+            height="34"
+            rx="8"
+            fill={unlocked ? '#FEF3C7' : '#E2E8F0'}
+            stroke={unlocked ? '#D97706' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <rect
+            x="20"
+            y="12"
+            width="24"
+            height="7"
+            rx="3.5"
+            fill={unlocked ? '#F59E0B' : '#CBD5E1'}
+          />
+          <circle cx="26" cy="32" r="4" fill={unlocked ? '#F59E0B' : '#94A3B8'} />
+          <circle cx="38" cy="32" r="4" fill={unlocked ? '#F59E0B' : '#94A3B8'} />
+          <circle cx="32" cy="42" r="4" fill={unlocked ? '#10B981' : '#94A3B8'} />
+        </svg>
+      ),
+    },
+    {
+      id: 'fair-splitter',
+      title: 'Fair Splitter',
+      description: 'Complete Unit 1: Derive Even or Odd with pairs.',
+      unlocked: u1Done,
+      progressText: u1Done ? 'Earned!' : 'Complete Unit 1',
+      progressPct: u1Done ? 100 : 0,
+      gradient: 'from-emerald-400 to-teal-500',
+      ringColor: 'border-emerald-300 bg-emerald-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <circle
+            cx="23"
+            cy="32"
+            r="11"
+            fill={unlocked ? '#FDBA74' : '#E2E8F0'}
+            stroke={unlocked ? '#EA580C' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <circle
+            cx="41"
+            cy="32"
+            r="11"
+            fill={unlocked ? '#FDBA74' : '#E2E8F0'}
+            stroke={unlocked ? '#EA580C' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <path
+            d="M32 14v36"
+            stroke={unlocked ? '#10B981' : '#94A3B8'}
+            strokeWidth="3"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+          />
+        </svg>
+      ),
+    },
+    {
+      id: 'sharp-predictor',
+      title: 'Sharp Predictor',
+      description: 'Earn 100 XP by testing predictions & checks.',
+      unlocked: progress.xp >= 100,
+      progressText: progress.xp >= 100 ? 'Earned!' : `${progress.xp} / 100 XP`,
+      progressPct: xpPct,
+      gradient: 'from-sky-400 to-indigo-500',
+      ringColor: 'border-sky-300 bg-sky-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <polygon
+            points="35,10 18,35 31,35 28,54 46,28 33,28"
+            fill={unlocked ? '#38BDF8' : '#E2E8F0'}
+            stroke={unlocked ? '#0284C7' : '#94A3B8'}
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+    },
+    {
+      id: 'streak-keeper',
+      title: 'Streak Keeper',
+      description: 'Practice logic for 3 days in a row.',
+      unlocked: progress.streak >= 3,
+      progressText: progress.streak >= 3 ? 'Earned!' : `${progress.streak} / 3 days`,
+      progressPct: streakPct,
+      gradient: 'from-rose-400 to-amber-500',
+      ringColor: 'border-rose-300 bg-rose-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <path
+            d="M33 10c2 9-6 13-6 21 0 4 3 7 6 7 4 0 7-3 7-8 4 4 6 9 6 14 0 9-7 14-14 14s-14-6-14-15c0-11 8-20 15-33z"
+            fill={unlocked ? '#FB7185' : '#E2E8F0'}
+            stroke={unlocked ? '#E11D48' : '#94A3B8'}
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <circle cx="32" cy="44" r="5" fill={unlocked ? '#FDE047' : '#CBD5E1'} />
+        </svg>
+      ),
+    },
+    {
+      id: 'edge-hunter',
+      title: 'Edge-Case Hunter',
+      description: 'Catch curveballs like 0, ties, and boundaries (Unit 4+).',
+      unlocked: false,
+      progressText: 'Unlocks in Stage A',
+      progressPct: 0,
+      gradient: 'from-violet-400 to-purple-600',
+      ringColor: 'border-violet-300 bg-violet-50/70',
+      renderEmblem: () => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <circle cx="32" cy="32" r="20" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="3" />
+          <circle cx="32" cy="32" r="11" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="3" />
+          <circle cx="32" cy="32" r="4" fill="#94A3B8" />
+        </svg>
+      ),
+    },
+    {
+      id: 'stage-a-master',
+      title: 'Stage A Architect',
+      description: 'Assemble & prove all Stage A decision algorithms.',
+      unlocked: false,
+      progressText: `${[u1Done].filter(Boolean).length} / 4 units`,
+      progressPct: u1Done ? 25 : 0,
+      gradient: 'from-yellow-400 to-amber-600',
+      ringColor: 'border-amber-300 bg-amber-50/70',
+      renderEmblem: () => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <path
+            d="M14 44l4-20 14 10 14-10 4 20H14z"
+            fill="#E2E8F0"
+            stroke="#94A3B8"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <rect x="14" y="46" width="36" height="6" rx="3" fill="#CBD5E1" />
+        </svg>
+      ),
+    },
+  ];
+
+  const earnedCount = badges.filter((b) => b.unlocked).length;
+
+  return (
+    <div className="flex flex-col gap-4 pb-6">
+      {/* Header Banner */}
+      <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider opacity-90">
+            <Sparkles className="w-4 h-4" />
+            <span>Mastery Trophy Case</span>
+          </div>
+          <h1 className="text-lg font-extrabold mt-0.5">Thinking Skill Badges</h1>
+          <p className="text-xs opacity-90">
+            Earned by deriving steps & testing simulators.
+          </p>
+        </div>
+        <div className="px-3 py-2 rounded-2xl bg-white/20 text-center shrink-0">
+          <div className="text-lg font-black leading-none">
+            {earnedCount}/{badges.length}
+          </div>
+          <div className="text-[10px] font-bold uppercase tracking-wider mt-0.5">
+            Earned
+          </div>
+        </div>
+      </div>
+
+      {/* Badge Grid */}
+      <div className="grid grid-cols-2 gap-3">
+        {badges.map((badge) => (
+          <div
+            key={badge.id}
+            className={`rounded-2xl border-2 p-3.5 flex flex-col items-center text-center gap-2 transition-all ${
+              badge.unlocked
+                ? `${badge.ringColor} shadow-sm`
+                : 'border-slate-200 bg-white'
+            }`}
+          >
+            {/* Medallion */}
+            <div className="relative">
+              <div
+                className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
+                  badge.unlocked
+                    ? `bg-gradient-to-br ${badge.gradient} p-1 shadow-md`
+                    : 'bg-slate-100 border border-slate-200'
+                }`}
+              >
+                <div className="w-full h-full rounded-xl bg-white/95 flex items-center justify-center">
+                  {badge.renderEmblem(badge.unlocked)}
+                </div>
+              </div>
+              {badge.unlocked ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 fill-white absolute -top-1.5 -right-1.5" />
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center absolute -top-1.5 -right-1.5">
+                  <Lock className="w-3 h-3" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-0.5">
+              <h2
+                className={`text-xs font-extrabold ${
+                  badge.unlocked ? 'text-slate-900' : 'text-slate-700'
+                }`}
+              >
+                {badge.title}
+              </h2>
+              <p className="text-[11px] leading-snug text-slate-500">
+                {badge.description}
+              </p>
+            </div>
+
+            {/* Progress bar / status */}
+            <div className="w-full mt-auto pt-1">
+              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    badge.unlocked ? 'bg-emerald-500' : 'bg-sky-400'
+                  }`}
+                  style={{ width: `${badge.progressPct}%` }}
+                />
+              </div>
+              <span
+                className={`block mt-1 text-[10px] font-extrabold ${
+                  badge.unlocked ? 'text-emerald-700' : 'text-slate-500'
+                }`}
+              >
+                {badge.progressText}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

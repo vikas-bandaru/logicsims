@@ -1,0 +1,165 @@
+import React, { useState, useEffect } from 'react';
+import { Award, BookOpen, Flame, Layers, Zap } from 'lucide-react';
+import { loadProgress, saveProgress, LearnerProgress } from './core/progressStore';
+import { UNIT_0 } from './content/logic/unit0';
+import { UNIT_1 } from './content/logic/unit1';
+import { LadderMap } from './ui/LadderMap';
+import { UnitPlayer } from './ui/UnitPlayer';
+import { BadgesView } from './ui/BadgesView';
+import { ToolboxView } from './ui/ToolboxView';
+
+export const App: React.FC = () => {
+  const [progress, setProgress] = useState<LearnerProgress>(() => loadProgress());
+  const [activeUnitId, setActiveUnitId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'learn' | 'toolbox' | 'badges'>('learn');
+  const [xpBurst, setXpBurst] = useState<number | null>(null);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const dailySnapDone = progress.dailySnapDate === today;
+
+  useEffect(() => {
+    saveProgress(progress);
+  }, [progress]);
+
+  const activeUnit =
+    activeUnitId === 'unit-00' ? UNIT_0 : activeUnitId === 'unit-01' ? UNIT_1 : null;
+
+  const handleEarnXp = (amount: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      xp: prev.xp + amount,
+    }));
+    setXpBurst(amount);
+    setTimeout(() => setXpBurst(null), 1100);
+  };
+
+  const handleUnlockStep = (stepId: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      unlockedSteps: prev.unlockedSteps.includes(stepId)
+        ? prev.unlockedSteps
+        : [...prev.unlockedSteps, stepId],
+    }));
+  };
+
+  const handleCompleteDailySnap = (xp: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      xp: prev.xp + xp,
+      dailySnapDate: today,
+    }));
+    setXpBurst(xp);
+    setTimeout(() => setXpBurst(null), 1100);
+  };
+
+  const handleCompleteUnit = (unitId: string, xpEarned: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      xp: prev.xp + xpEarned,
+      completedUnits: prev.completedUnits.includes(unitId)
+        ? prev.completedUnits
+        : [...prev.completedUnits, unitId],
+    }));
+    setActiveUnitId(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center">
+      <div className="w-full max-w-md min-h-screen flex flex-col bg-slate-50">
+        {/* Top Status Bar */}
+        <header className="sticky top-0 z-20 bg-slate-50/90 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+          <span className="font-black tracking-tight text-slate-900 text-base">
+            LOGIC<span className="text-emerald-600">SIMS</span>
+          </span>
+          <div className="flex items-center gap-3 text-xs font-extrabold relative">
+            <span
+              className="flex items-center gap-1 text-amber-600"
+              title="Days practiced (never resets)"
+            >
+              <Flame className="w-4 h-4 fill-amber-500" />
+              {progress.streak}d
+            </span>
+            <span className="flex items-center gap-1 text-sky-600">
+              <Zap className="w-4 h-4 fill-sky-500" />
+              {progress.xp} XP
+            </span>
+            {xpBurst !== null && (
+              <span className="absolute -bottom-6 right-0 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold shadow animate-pop">
+                +{xpBurst} XP
+              </span>
+            )}
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 px-4 pt-4 pb-20 flex flex-col">
+          {activeUnit ? (
+            <UnitPlayer
+              unit={activeUnit}
+              onExit={() => setActiveUnitId(null)}
+              onEarnXp={handleEarnXp}
+              onUnlockStep={handleUnlockStep}
+              onComplete={handleCompleteUnit}
+            />
+          ) : tab === 'learn' ? (
+            <LadderMap
+              completedUnits={progress.completedUnits}
+              dailySnapDone={dailySnapDone}
+              onCompleteDailySnap={handleCompleteDailySnap}
+              onSelectUnit={(id) => setActiveUnitId(id)}
+            />
+          ) : tab === 'toolbox' ? (
+            <ToolboxView unlockedSteps={progress.unlockedSteps} />
+          ) : (
+            <BadgesView progress={progress} />
+          )}
+        </main>
+
+        {/* Persistent Bottom Thumb Navigation */}
+        <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-slate-200 px-6 py-2 flex justify-around z-20">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveUnitId(null);
+              setTab('learn');
+            }}
+            className={`flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${
+              tab === 'learn' ? 'text-emerald-600' : 'text-slate-400'
+            }`}
+          >
+            <BookOpen className="w-5 h-5" />
+            <span>Learn</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveUnitId(null);
+              setTab('toolbox');
+            }}
+            className={`flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${
+              tab === 'toolbox' && !activeUnit ? 'text-emerald-600' : 'text-slate-400'
+            }`}
+          >
+            <Layers className="w-5 h-5" />
+            <span>Toolbox</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveUnitId(null);
+              setTab('badges');
+            }}
+            className={`flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${
+              tab === 'badges' && !activeUnit ? 'text-emerald-600' : 'text-slate-400'
+            }`}
+          >
+            <Award className="w-5 h-5" />
+            <span>Badges</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  );
+};
+
+export default App;
