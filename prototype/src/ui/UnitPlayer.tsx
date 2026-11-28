@@ -860,6 +860,19 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
               {unit.testCases[testIdx].story}
             </div>
+            {unit.testCases[testIdx].id === 'u1-t4' && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                  testRunDone
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900 animate-pop'
+                    : 'bg-purple-50 border-purple-200 text-purple-900'
+                }`}
+              >
+                {testRunDone
+                  ? '👧🏻 Banu: "Whoa! Your steps proved 13 really is Odd!"'
+                  : '👧🏻 Banu: "13 looks even to me... or is it? Run your steps to settle it!"'}
+              </div>
+            )}
             {renderSim(
               'test',
               { testInput: unit.testCases[testIdx].input },
