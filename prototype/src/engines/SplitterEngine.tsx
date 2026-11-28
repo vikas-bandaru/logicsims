@@ -194,6 +194,26 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
           </button>
         </div>
 
+        {/* Anu & Banu reaction bubbles */}
+        {isFinished && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 animate-pop">
+            {leftover === 1 ? (
+              <>
+                <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-bold text-sky-900">
+                  👧🏽 Anu: "Hey! Why did 1 stay alone?"
+                </div>
+                <div className="rounded-xl bg-purple-50 border border-purple-200 px-3 py-1.5 text-xs font-bold text-purple-900">
+                  👧🏻 Banu: "Not fair if one plate gets extra!"
+                </div>
+              </>
+            ) : (
+              <div className="sm:col-span-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-900 text-center">
+                👧🏽 Anu & 👧🏻 Banu: "Yay! Equal laddoos on both plates!"
+              </div>
+            )}
+          </div>
+        )}
+
         <p className="text-center text-xs text-slate-500">
           Boxes tried: <strong className="text-slate-700">{triedBoxes.length}</strong> / {boxes.length} to continue
         </p>
@@ -373,6 +393,17 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
               No (0 left) → EVEN
             </div>
           </div>
+          {gateRun && (
+            <p
+              className={`mt-1 text-xs font-bold px-3 py-1 rounded-lg animate-pop ${
+                isOdd ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'
+              }`}
+            >
+              {isOdd
+                ? '👧🏽 Anu: "1 left over — that means ODD!"'
+                : '👧🏻 Banu: "None left over — that means EVEN!"'}
+            </p>
+          )}
         </div>
 
         <button
