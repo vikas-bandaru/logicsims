@@ -1,5 +1,24 @@
 import { SkinId } from './schema';
 
+export interface UnitSessionState {
+  phase: string;
+  playGoalMet: boolean;
+  predictPick: string | null;
+  predictVerified: boolean;
+  lessonIdx: number;
+  checkIdx: number;
+  lessonSimDone: boolean;
+  deriveDone: boolean;
+  unlockedStepIds: string[];
+  assembleIds: string[];
+  assemblePassed: boolean;
+  testIdx: number;
+  testPick: string | null;
+  testRunDone: boolean;
+  cpIdx: number;
+  combo: number;
+}
+
 export interface LearnerProgress {
   skinId: SkinId | null;
   xp: number;
@@ -7,6 +26,7 @@ export interface LearnerProgress {
   completedUnits: string[];
   unlockedSteps: string[];
   dailySnapDate: string | null;
+  unitProgress: Record<string, UnitSessionState>;
 }
 
 const STORAGE_KEY = 'logicsims-proto-v1';
@@ -18,6 +38,7 @@ const DEFAULT_PROGRESS: LearnerProgress = {
   completedUnits: [],
   unlockedSteps: [],
   dailySnapDate: null,
+  unitProgress: {},
 };
 
 export function loadProgress(): LearnerProgress {
