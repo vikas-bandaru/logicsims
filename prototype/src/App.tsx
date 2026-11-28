@@ -153,6 +153,7 @@ export const App: React.FC = () => {
               key={activeUnit.id}
               unit={activeUnit}
               devUnlockAll={import.meta.env.DEV && devUnlockAll}
+              toolboxSteps={progress.unlockedSteps}
               savedState={progress.unitProgress[activeUnit.id]}
               onSaveState={handleSaveUnitState}
               onExit={() => setActiveUnitId(null)}

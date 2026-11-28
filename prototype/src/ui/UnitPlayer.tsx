@@ -9,6 +9,9 @@ import {
   Trophy,
   RotateCcw,
   Check,
+  Layers,
+  Plus,
+  X,
 } from 'lucide-react';
 import { UnitLogicSpec, StepCard } from '../core/schema';
 import { UnitSessionState } from '../core/progressStore';
@@ -34,6 +37,7 @@ type Phase =
 interface UnitPlayerProps {
   unit: UnitLogicSpec;
   devUnlockAll?: boolean;
+  toolboxSteps?: string[];
   savedState?: UnitSessionState;
   onSaveState: (unitId: string, state: UnitSessionState) => void;
   onExit: () => void;
@@ -45,6 +49,7 @@ interface UnitPlayerProps {
 export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   unit,
   devUnlockAll = false,
+  toolboxSteps = [],
   savedState,
   onSaveState,
   onExit,
@@ -79,9 +84,23 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
     savedState?.unlockedStepIds ?? [],
   );
 
+  const availableToolboxIds = unit.steps
+    .filter(
+      (s) =>
+        !s.isDistractor &&
+        (devUnlockAll ||
+          unlockedStepIds.includes(s.id) ||
+          toolboxSteps.includes(s.id)),
+    )
+    .map((s) => s.id);
+
   // Assemble state & slow step-by-step runner with Pause/Resume
   const [assembleIds, setAssembleIds] = useState<string[]>(
-    () => savedState?.assembleIds ?? unit.steps.toReversed().map((s) => s.id),
+    () =>
+      savedState?.assembleIds ??
+      unit.steps
+        .filter((s) => s.isDistractor || !availableToolboxIds.includes(s.id))
+        .map((s) => s.id),
   );
   const [assembleError, setAssembleError] = useState<string | null>(null);
   const [lastMovedAssembleId, setLastMovedAssembleId] = useState<string | null>(null);
@@ -298,7 +317,9 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   };
 
   const toggleAssembleCard = (id: string) => {
+    playSound('pop');
     setAssembleError(null);
+    setAssemblePassed(false);
     setAssembleIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
@@ -730,15 +751,78 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             </div>
             {renderSim('assemble', { testInput: unit.assemble.sampleInput })}
 
+            {/* Reusable Toolbox Tray */}
+            {availableToolboxIds.length > 0 && (
+              <div className="rounded-2xl border-2 border-sky-200 bg-sky-50/70 p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-sky-800">
+                    <Layers className="w-3.5 h-3.5 text-sky-600" />
+                    <span>Your Toolbox (Tap to add)</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-sky-700">
+                    {availableToolboxIds.filter((id) => assembleIds.includes(id)).length}/
+                    {availableToolboxIds.length} added
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {unit.steps
+                    .filter((s) => availableToolboxIds.includes(s.id))
+                    .map((card) => {
+                      const isAdded = assembleIds.includes(card.id);
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          disabled={runningStepIdx !== null}
+                          onClick={() => toggleAssembleCard(card.id)}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-left transition disabled:opacity-40 ${
+                            isAdded
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                              : 'bg-white border-sky-200 hover:border-sky-400 text-slate-800 shadow-sm'
+                          }`}
+                        >
+                          <span className="text-xs font-bold">{card.text}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold shrink-0 flex items-center gap-1 ${
+                              isAdded
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-sky-100 text-sky-700'
+                            }`}
+                          >
+                            {isAdded ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                <span>Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-3 h-3" />
+                                <span>Add</span>
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
             <div className="rounded-2xl border-2 border-slate-200 bg-white p-3 flex flex-col gap-2">
               <span className="text-xs font-extrabold uppercase text-slate-500">
                 Your Algorithm ({assembleIds.length} cards)
               </span>
+              {assembleIds.length === 0 && (
+                <p className="text-xs font-semibold text-slate-400 py-2 text-center">
+                  Tap cards from Your Toolbox above to build your algorithm.
+                </p>
+              )}
               {assembleIds.map((id, idx) => {
                 const card: StepCard | undefined = unit.steps.find((s) => s.id === id);
                 if (!card) return null;
                 const isRunningThis = runningStepIdx === idx;
                 const justMoved = lastMovedAssembleId === id;
+                const isFromToolbox = availableToolboxIds.includes(id);
                 return (
                   <div
                     key={id}
@@ -770,7 +854,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
-                      {card.isDistractor && (
+                      {card.isDistractor ? (
                         <button
                           type="button"
                           disabled={runningStepIdx !== null}
@@ -779,7 +863,17 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                         >
                           Bin
                         </button>
-                      )}
+                      ) : isFromToolbox ? (
+                        <button
+                          type="button"
+                          disabled={runningStepIdx !== null}
+                          onClick={() => toggleAssembleCard(id)}
+                          title="Return to Toolbox"
+                          className="p-1 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 disabled:opacity-30"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 );
