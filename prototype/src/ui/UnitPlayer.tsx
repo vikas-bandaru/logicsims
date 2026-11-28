@@ -255,6 +255,71 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
     );
   };
 
+  const handleStepBack = () => {
+    setReplayBanner(null);
+    switch (phase) {
+      case 'OPENING_PLAY':
+        onExit();
+        break;
+      case 'OPENING_NOTICE':
+        setPhase('OPENING_PLAY');
+        break;
+      case 'OPENING_PREDICT':
+        setPhase('OPENING_NOTICE');
+        break;
+      case 'OPENING_NAME':
+        setPhase('OPENING_PREDICT');
+        break;
+      case 'LESSON_SIM':
+        if (lessonIdx > 0) {
+          const prevLessonIdx = lessonIdx - 1;
+          setLessonIdx(prevLessonIdx);
+          setCheckIdx(unit.lessons[prevLessonIdx].checks.length - 1);
+          setPhase('LESSON_CHECK');
+        } else {
+          setPhase('OPENING_NAME');
+        }
+        break;
+      case 'LESSON_CHECK':
+        if (checkIdx > 0) {
+          setCheckIdx((i) => i - 1);
+        } else {
+          setPhase('LESSON_SIM');
+        }
+        break;
+      case 'ASSEMBLE': {
+        const lastLessonIdx = unit.lessons.length - 1;
+        setLessonIdx(lastLessonIdx);
+        setCheckIdx(unit.lessons[lastLessonIdx].checks.length - 1);
+        setPhase('LESSON_CHECK');
+        break;
+      }
+      case 'TEST':
+        if (testIdx > 0) {
+          setTestIdx((i) => i - 1);
+          setTestPick(null);
+          setTestRunDone(false);
+        } else {
+          setPhase('ASSEMBLE');
+        }
+        break;
+      case 'CHECKPOINT':
+        if (cpIdx > 0) {
+          setCpIdx((i) => i - 1);
+        } else {
+          setTestIdx(unit.testCases.length - 1);
+          setTestPick(null);
+          setTestRunDone(false);
+          setPhase('TEST');
+        }
+        break;
+      case 'COMPLETE':
+        setCpIdx(unit.checkpoint.length - 1);
+        setPhase('CHECKPOINT');
+        break;
+    }
+  };
+
   // Progress bar percentage
   const phaseOrder: Phase[] = [
     'OPENING_PLAY',
@@ -277,9 +342,10 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={onExit}
+          onClick={handleStepBack}
+          title={phase === 'OPENING_PLAY' ? 'Back to Ladder Map' : 'Previous screen'}
+          aria-label={phase === 'OPENING_PLAY' ? 'Back to map' : 'Previous screen'}
           className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          aria-label="Back to map"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
