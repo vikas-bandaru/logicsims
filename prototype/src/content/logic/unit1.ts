@@ -118,7 +118,8 @@ export const UNIT_1: UnitLogicSpec = {
           stepId: 'u1-s1',
           tag: 'NEW',
           type: 'mc',
-          prompt: 'Best restatement for this problem:',
+          prompt:
+            'Anu and Banu have a box of 12 laddoos. What is the best restatement of this problem?',
           options: [
             { id: 'a', label: 'Can 12 laddoos be shared fairly between two?' },
             { id: 'b', label: 'Who gets more laddoos?' },
@@ -271,13 +272,13 @@ export const UNIT_1: UnitLogicSpec = {
           stepId: 'u1-s3',
           tag: 'NEW',
           type: 'mc',
-          prompt: 'Which flowchart box asks a question?',
+          prompt: 'In our steps, what do we check to decide Odd or Even?',
           options: [
-            { id: 'a', label: 'Left over?' },
-            { id: 'b', label: 'Take the number' },
+            { id: 'a', label: 'If 1 laddoo is left over' },
+            { id: 'b', label: 'How many boxes there are' },
           ],
           correctAnswer: 'a',
-          replayNote: 'A decision box asks a Yes/No question: "Left over?".',
+          replayNote: 'After pairing, we check if 1 laddoo is left over.',
         },
         {
           id: 'u1-l3-c5',
