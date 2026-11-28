@@ -1,0 +1,12 @@
+LOGICSIMS (core product, design stage)
+• Interactive simulators where learners derive logic themselves. This is the core experience.
+• Programming-language agnostic: plain-English step cards, flowcharts, trace tables, no syntax.
+• Each unit is one common coding problem with a clear learning outcome. Each unit is a slight variation or extension of the previous one. Duolingo-style: one new thinking skill per unit, skills mixed together progressively later.
+• Unit structure: each lesson teaches one step of the logic, with a quick check after each step (3-5 questions, about 70% new step and 30% earlier steps). Then Assemble (order the derived steps; the sim runs them), then Test and edge cases, then a Unit checkpoint. A wrong answer replays that step's sim.
+• Unit 1 starts small (3 steps). Edge cases begin lightly in Unit 4, tracing in Unit 5.
+• Thinking skills: read and restate, inputs and output, solve by hand, decide, repeat, track a value, assemble, trace and test, edge cases, reuse.
+• Problem ladder (20). Stage A: even/odd, bigger of two, biggest of three, grade from marks. Stage B: sum 1 to N, sum of a list, count passes, average, largest, second largest. Stage C: search, position of X, count or reverse digits, palindrome, FizzBuzz. Stage D: prime check, primes up to N, tally votes, remove duplicates. Capstone: class report card. A mix unit follows each stage.
+• Opening loop per unit: Play, Notice, Predict, Name it, Derive. Six reusable sim engines: Splitter, Comparator scale, Sorting gates, Counter jar, Line-up, Scanner.
+• Unit 0 answers "why learn math thinking?" Many students struggle with basic arithmetic, so start from everyday decisions they already make (bills, attendance %, cricket runs). Score the thinking, not the arithmetic. The sim shows the counting visually.
+• Real-life story skins, with the same logic and answers: Kids (under 18), Classic (default, 18-22 or unknown age), Grown-ups (over 22). The skin is set automatically; learners don't choose. Indian context first (rupees, cricket, UPI, festivals). Story packs swap by locale later. English only for now. Language will become a locale setting later.
+• Next step: write Unit 0 and Unit 1 as full sim scripts (Kids skin), then a UI prototype for me to validate. I build the full app locally myself.
