@@ -16,16 +16,18 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
 }) => {
   const [selected, setSelected] = useState<string | null>(null);
   const [sortMap, setSortMap] = useState<Record<string, string>>({});
+  const [sortOptionsOrder, setSortOptionsOrder] = useState<typeof question.options>([]);
   const [orderList, setOrderList] = useState<string[]>([]);
+  const [lastMovedId, setLastMovedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
 
   useEffect(() => {
     setSelected(null);
     setSortMap({});
+    setLastMovedId(null);
     if (question.type === 'order' && question.options) {
       const ids = question.options.map((o) => o.id);
       const expected = question.correctAnswer as string[];
-      // Deterministically rotate/shuffle until it differs from the sorted answer
       let shuffled = ids.toReversed();
       if (
         shuffled.length > 1 &&
@@ -37,6 +39,19 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
     } else {
       setOrderList(question.options ? question.options.map((o) => o.id) : []);
     }
+
+    if (question.type === 'sort' && question.options) {
+      const opts = [...question.options];
+      // Shuffle sort items so INPUT/OUTPUT/NOT NEEDED pattern cannot be memorized by position
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      setSortOptionsOrder(opts);
+    } else {
+      setSortOptionsOrder(question.options ?? []);
+    }
+
     setFeedback('idle');
   }, [question.id, question.type, question.options, question.correctAnswer]);
 
@@ -71,9 +86,15 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
     const next = [...orderList];
     const target = idx + dir;
     if (target < 0 || target >= next.length) return;
+    const movedId = next[idx];
     [next[idx], next[target]] = [next[target], next[idx]];
     setOrderList(next);
     setFeedback('idle');
+    setLastMovedId(movedId);
+    playSound('pop');
+    setTimeout(() => {
+      setLastMovedId((cur) => (cur === movedId ? null : cur));
+    }, 550);
   };
 
   const canSubmit =
@@ -112,6 +133,7 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
                 onClick={() => {
                   setSelected(opt.id);
                   setFeedback('idle');
+                  playSound('pop');
                 }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold transition ${
                   isPicked
@@ -129,7 +151,7 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
       {/* SORT */}
       {question.type === 'sort' && question.bins && (
         <div className="flex flex-col gap-2.5">
-          {question.options?.map((opt) => (
+          {sortOptionsOrder?.map((opt) => (
             <div
               key={opt.id}
               className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 flex flex-col gap-2"
@@ -146,6 +168,7 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
                       onClick={() => {
                         setSortMap((prev) => ({ ...prev, [opt.id]: bin }));
                         setFeedback('idle');
+                        playSound('pop');
                       }}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
                         active
@@ -168,13 +191,18 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
         <div className="flex flex-col gap-2">
           {orderList.map((id, idx) => {
             const opt = question.options?.find((o) => o.id === id);
+            const justMoved = lastMovedId === id;
             return (
               <div
                 key={id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 border-slate-200 bg-slate-50"
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 transition-all duration-200 ${
+                  justMoved
+                    ? 'border-sky-400 bg-sky-50 ring-2 ring-sky-200 scale-[1.01]'
+                    : 'border-slate-200 bg-slate-50'
+                }`}
               >
                 <span className="text-xs font-bold text-slate-800">
-                  {idx + 1}. {opt?.label}
+                  {opt?.label}
                 </span>
                 <div className="flex gap-1">
                   <button

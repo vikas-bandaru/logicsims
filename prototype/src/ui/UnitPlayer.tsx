@@ -16,6 +16,7 @@ import { CounterJarEngine } from '../engines/CounterJarEngine';
 import { SplitterEngine } from '../engines/SplitterEngine';
 import { CheckDrawer } from './CheckDrawer';
 import { StepCardDock } from './StepCardDock';
+import { playSound } from '../core/sound';
 
 type Phase =
   | 'UNIT_PATH'
@@ -32,6 +33,7 @@ type Phase =
 
 interface UnitPlayerProps {
   unit: UnitLogicSpec;
+  devUnlockAll?: boolean;
   savedState?: UnitSessionState;
   onSaveState: (unitId: string, state: UnitSessionState) => void;
   onExit: () => void;
@@ -42,6 +44,7 @@ interface UnitPlayerProps {
 
 export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   unit,
+  devUnlockAll = false,
   savedState,
   onSaveState,
   onExit,
@@ -81,6 +84,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
     () => savedState?.assembleIds ?? unit.steps.toReversed().map((s) => s.id),
   );
   const [assembleError, setAssembleError] = useState<string | null>(null);
+  const [lastMovedAssembleId, setLastMovedAssembleId] = useState<string | null>(null);
   const [runningStepIdx, setRunningStepIdx] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [assemblePassed, setAssemblePassed] = useState(
@@ -145,6 +149,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   // Slow observable step runner with Pause/Resume
   useEffect(() => {
     if (runningStepIdx === null || isPaused) return;
+    playSound('step');
     const timer = setTimeout(() => {
       if (runningStepIdx + 1 < assembleIds.length) {
         setRunningStepIdx(runningStepIdx + 1);
@@ -152,6 +157,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
         setRunningStepIdx(null);
         if (!assemblePassed) {
           setAssemblePassed(true);
+          playSound('chime');
           onEarnXp(15);
         }
       }
@@ -280,9 +286,15 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
     const next = [...assembleIds];
     const target = idx + dir;
     if (target < 0 || target >= next.length) return;
+    const movedId = next[idx];
     [next[idx], next[target]] = [next[target], next[idx]];
     setAssembleIds(next);
     setAssembleError(null);
+    setLastMovedAssembleId(movedId);
+    playSound('pop');
+    setTimeout(() => {
+      setLastMovedAssembleId((cur) => (cur === movedId ? null : cur));
+    }, 550);
   };
 
   const toggleAssembleCard = (id: string) => {
@@ -361,6 +373,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   const pct = Math.round((completedNodes.length / pathNodes.length) * 100);
 
   const openPathNode = (nodeId: string) => {
+    playSound('pop');
     setReplayBanner(null);
     if (nodeId === 'opening') {
       setPhase('OPENING_PLAY');
@@ -455,7 +468,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               {pathNodes.map((node, idx) => {
                 const isDone = completedNodes.includes(node.id);
                 const prevDone = idx === 0 || completedNodes.includes(pathNodes[idx - 1].id);
-                const isUnlocked = isDone || prevDone;
+                const isUnlocked = devUnlockAll || isDone || prevDone;
                 const isCurrent = !isDone && prevDone;
                 const offsetClass =
                   idx % 3 === 1 ? 'translate-x-8' : idx % 3 === 2 ? '-translate-x-8' : '';
@@ -499,8 +512,11 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             {renderSim(unit.opening.playConfig.mode as string, unit.opening.playConfig)}
             <button
               type="button"
-              disabled={!playGoalMet}
-              onClick={() => setPhase('OPENING_NOTICE')}
+              disabled={!devUnlockAll && !playGoalMet}
+              onClick={() => {
+                playSound('pop');
+                setPhase('OPENING_NOTICE');
+              }}
               className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] disabled:opacity-40"
             >
               Continue
@@ -558,7 +574,10 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                     key={opt.id}
                     type="button"
                     disabled={predictVerified}
-                    onClick={() => setPredictPick(opt.id)}
+                    onClick={() => {
+                      playSound('pop');
+                      setPredictPick(opt.id);
+                    }}
                     className={`py-2.5 rounded-xl border-2 font-extrabold text-sm ${
                       predictPick === opt.id
                         ? 'border-sky-500 bg-sky-50 text-sky-900'
@@ -661,8 +680,9 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             ) : (
               <button
                 type="button"
-                disabled={!lessonSimDone && currentLesson.simMode !== 'question-card'}
+                disabled={!devUnlockAll && !lessonSimDone && currentLesson.simMode !== 'question-card'}
                 onClick={() => {
+                  playSound('pop');
                   unlockStep(currentLesson.stepId);
                   setCheckIdx(0);
                   setReplayBanner(null);
@@ -718,12 +738,15 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                 const card: StepCard | undefined = unit.steps.find((s) => s.id === id);
                 if (!card) return null;
                 const isRunningThis = runningStepIdx === idx;
+                const justMoved = lastMovedAssembleId === id;
                 return (
                   <div
                     key={id}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 transition-all ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 transition-all duration-200 ${
                       isRunningThis
                         ? 'border-sky-500 bg-sky-50 scale-[1.02] shadow-sm'
+                        : justMoved
+                        ? 'border-sky-400 bg-sky-50 ring-2 ring-sky-200 scale-[1.01]'
                         : card.isDistractor
                         ? 'border-amber-300 bg-amber-50'
                         : 'border-slate-200 bg-slate-50'
@@ -791,16 +814,29 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                 <span>Run Steps</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  markNodeComplete('assemble');
-                  setPhase('UNIT_PATH');
-                }}
-                className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] animate-pop"
-              >
-                Steps Work! Back to Unit Path
-              </button>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPaused(false);
+                    setRunningStepIdx(0);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-white border-2 border-sky-400 text-sky-700 font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-sky-50"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Rerun Steps</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markNodeComplete('assemble');
+                    setPhase('UNIT_PATH');
+                  }}
+                  className="w-full py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] animate-pop"
+                >
+                  Steps Work! Back to Unit Path
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -841,7 +877,10 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                     key={opt.id}
                     type="button"
                     disabled={testRunDone}
-                    onClick={() => setTestPick(opt.id)}
+                    onClick={() => {
+                      playSound('pop');
+                      setTestPick(opt.id);
+                    }}
                     className={`py-2 rounded-xl border-2 font-extrabold text-sm ${
                       testPick === opt.id
                         ? 'border-sky-500 bg-sky-50 text-sky-900'

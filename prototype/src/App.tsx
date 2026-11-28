@@ -19,6 +19,7 @@ export const App: React.FC = () => {
   const [activeUnitId, setActiveUnitId] = useState<string | null>(null);
   const [tab, setTab] = useState<'learn' | 'toolbox' | 'badges'>('learn');
   const [xpBurst, setXpBurst] = useState<number | null>(null);
+  const [devUnlockAll, setDevUnlockAll] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
   const dailySnapDone = progress.dailySnapDate === today;
@@ -108,6 +109,20 @@ export const App: React.FC = () => {
               <Zap className="w-4 h-4 fill-sky-500" />
               {progress.xp} XP
             </span>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={() => setDevUnlockAll((v) => !v)}
+                title="Dev-only: unlock all unit nodes for testing"
+                className={`px-2 py-1 rounded-lg border text-[10px] font-extrabold transition ${
+                  devUnlockAll
+                    ? 'bg-violet-600 border-violet-700 text-white'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {devUnlockAll ? 'DEV: Unlocked' : 'DEV: Unlock'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>
@@ -137,6 +152,7 @@ export const App: React.FC = () => {
             <UnitPlayer
               key={activeUnit.id}
               unit={activeUnit}
+              devUnlockAll={import.meta.env.DEV && devUnlockAll}
               savedState={progress.unitProgress[activeUnit.id]}
               onSaveState={handleSaveUnitState}
               onExit={() => setActiveUnitId(null)}
