@@ -9,7 +9,6 @@ import {
   Trophy,
   RotateCcw,
   Check,
-  Lock,
 } from 'lucide-react';
 import { UnitLogicSpec, StepCard } from '../core/schema';
 import { UnitSessionState } from '../core/progressStore';
@@ -440,7 +439,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
           </div>
         )}
 
-        {/* PHASE: UNIT PATH (Duolingo-style button path) */}
+        {/* PHASE: UNIT PATH (Duolingo-style circle button path) */}
         {phase === 'UNIT_PATH' && (
           <div className="flex flex-col gap-4">
             <div className="rounded-2xl bg-white border-2 border-slate-200 p-4 text-center">
@@ -452,14 +451,14 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               </h2>
             </div>
 
-            <div className="flex flex-col items-center gap-3 py-2">
+            <div className="flex flex-col items-center gap-4 py-2">
               {pathNodes.map((node, idx) => {
                 const isDone = completedNodes.includes(node.id);
                 const prevDone = idx === 0 || completedNodes.includes(pathNodes[idx - 1].id);
                 const isUnlocked = isDone || prevDone;
                 const isCurrent = !isDone && prevDone;
                 const offsetClass =
-                  idx % 3 === 1 ? 'translate-x-5' : idx % 3 === 2 ? '-translate-x-5' : '';
+                  idx % 3 === 1 ? 'translate-x-8' : idx % 3 === 2 ? '-translate-x-8' : '';
 
                 return (
                   <button
@@ -467,23 +466,22 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                     type="button"
                     disabled={!isUnlocked}
                     onClick={() => openPathNode(node.id)}
-                    className={`w-48 py-3 px-4 rounded-2xl border-2 flex items-center justify-between font-extrabold text-sm transition-all ${offsetClass} ${
+                    aria-label={`${idx + 1}. ${node.label}`}
+                    title={isUnlocked ? node.label : undefined}
+                    className={`w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all ${offsetClass} ${
                       isDone
-                        ? 'border-emerald-400 bg-emerald-500 text-white shadow-[0_4px_0_0_#059669]'
+                        ? 'border-emerald-400 bg-emerald-500 text-white shadow-[0_5px_0_0_#059669] active:translate-y-0.5 active:shadow-none'
                         : isCurrent
-                        ? 'border-sky-500 bg-sky-500 text-white shadow-[0_4px_0_0_#0284c7] animate-pulse'
-                        : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                        ? 'border-sky-400 bg-sky-500 text-white shadow-[0_5px_0_0_#0284c7] ring-4 ring-sky-200 active:translate-y-0.5 active:shadow-none'
+                        : 'border-slate-300 bg-slate-200 text-slate-400 shadow-[0_4px_0_0_#cbd5e1] cursor-not-allowed'
                     }`}
                   >
-                    <span>
-                      {idx + 1}. {node.label}
-                    </span>
                     {isDone ? (
-                      <Check className="w-4 h-4 shrink-0" />
+                      <Check className="w-7 h-7 stroke-[3]" />
                     ) : isCurrent ? (
-                      <Play className="w-4 h-4 fill-current shrink-0" />
+                      <Play className="w-6 h-6 fill-current ml-0.5" />
                     ) : (
-                      <Lock className="w-4 h-4 shrink-0" />
+                      <span className="w-3 h-3 rounded-full bg-slate-300" />
                     )}
                   </button>
                 );

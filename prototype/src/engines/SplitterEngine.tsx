@@ -22,6 +22,7 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
   const boxes = (config.boxes as number[]) ?? [6, 7, 4, 9];
   const [selectedBox, setSelectedBox] = useState<number>(boxes[0] ?? 6);
   const [dealt, setDealt] = useState(0);
+  const [isDealing, setIsDealing] = useState(false);
   const [triedBoxes, setTriedBoxes] = useState<number[]>([]);
 
   // Lesson 1.1: open box
@@ -40,6 +41,7 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
   useEffect(() => {
     setSelectedBox(boxes[0] ?? 6);
     setDealt(0);
+    setIsDealing(false);
     setTriedBoxes([]);
     setBoxOpened(false);
     setPairTarget(pairCounts[0] ?? 10);
@@ -48,26 +50,48 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
     setGateRun(false);
   }, [mode]);
 
+  // Animate 1 laddoo at a time alternating between Anu and Banu
+  useEffect(() => {
+    if (!isDealing || mode !== 'plates-freeplay') return;
+    const maxFairDealt = selectedBox - (selectedBox % 2);
+    if (dealt >= maxFairDealt) {
+      setIsDealing(false);
+      setDealt(selectedBox);
+      setTriedBoxes((prev) => {
+        const nextTried = prev.includes(selectedBox) ? prev : [...prev, selectedBox];
+        if (nextTried.length >= boxes.length && onGoalReached) {
+          onGoalReached();
+        }
+        return nextTried;
+      });
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setDealt((d) => d + 1);
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [isDealing, dealt, selectedBox, mode, boxes.length, onGoalReached]);
+
   if (mode === 'plates-freeplay') {
-    const anuCount = Math.floor(dealt / 2);
-    const banuCount = Math.floor(dealt / 2);
-    const leftover = dealt === selectedBox && selectedBox % 2 === 1 ? 1 : 0;
-    const remainingInBox = selectedBox - dealt;
+    const maxFairDealt = selectedBox - (selectedBox % 2);
+    const fairProgress = Math.min(dealt, maxFairDealt);
+    const anuCount = Math.ceil(fairProgress / 2);
+    const banuCount = Math.floor(fairProgress / 2);
+    const isFinished = !isDealing && dealt >= selectedBox;
+    const leftover = isFinished && selectedBox % 2 === 1 ? 1 : 0;
+    const remainingInBox = Math.max(0, selectedBox - fairProgress);
 
     const handleSelectBox = (b: number) => {
+      setIsDealing(false);
       setSelectedBox(b);
       setDealt(0);
     };
 
-    const handleShareAll = () => {
-      setDealt(selectedBox);
-      const nextTried = triedBoxes.includes(selectedBox)
-        ? triedBoxes
-        : [...triedBoxes, selectedBox];
-      setTriedBoxes(nextTried);
-      if (nextTried.length >= 2 && onGoalReached) {
-        onGoalReached();
-      }
+    const handleShareOneByOne = () => {
+      if (isDealing || dealt >= selectedBox) return;
+      setDealt(0);
+      setIsDealing(true);
     };
 
     return (
@@ -117,9 +141,11 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
         </div>
 
         {/* Leftover spotlight or action */}
-        <div className="flex items-center justify-between bg-white rounded-xl border border-slate-200 px-3 py-2">
+        <div className="flex items-center justify-between bg-white rounded-xl border border-slate-200 px-3 py-2 gap-2">
           <div className="text-xs font-bold text-slate-600">
-            {dealt < selectedBox ? (
+            {isDealing ? (
+              <span>Sharing one by one... ({remainingInBox} left in box)</span>
+            ) : !isFinished ? (
               <span>In box: {remainingInBox} laddoos</span>
             ) : leftover === 1 ? (
               <span className="text-amber-700 flex items-center gap-1 animate-pop">
@@ -133,16 +159,16 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
           </div>
           <button
             type="button"
-            onClick={handleShareAll}
-            disabled={dealt >= selectedBox}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-bold shadow-[0_3px_0_0_#059669] disabled:opacity-40"
+            onClick={handleShareOneByOne}
+            disabled={isDealing || isFinished}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-bold shadow-[0_3px_0_0_#059669] disabled:opacity-40 shrink-0"
           >
-            Share Fairly
+            {isDealing ? 'Sharing...' : 'Share One by One'}
           </button>
         </div>
 
         <p className="text-center text-xs text-slate-500">
-          Boxes tried: <strong className="text-slate-700">{triedBoxes.length}</strong> / 2 to continue
+          Boxes tried: <strong className="text-slate-700">{triedBoxes.length}</strong> / {boxes.length} to continue
         </p>
       </div>
     );
