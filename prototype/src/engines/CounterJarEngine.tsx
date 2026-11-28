@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { RotateCcw, Play, CheckCircle2, AlertCircle } from 'lucide-react';
+import { playSound } from '../core/sound';
 
 export interface CounterJarProps {
   mode: string;
@@ -71,6 +72,7 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
     const addItem = (item: { id: string; name: string; price: number; emoji: string }) => {
       setPayStatus('idle');
       setTray((prev) => [...prev, item]);
+      playSound('pop');
     };
 
     const handlePay = () => {
@@ -79,8 +81,10 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
       setTriesCount(nextTries);
       if (totalCost <= jarCoins) {
         setPayStatus('paid');
+        playSound('coin');
       } else {
         setPayStatus('broke');
+        playSound('error');
       }
       if (nextTries >= 2 && onGoalReached) {
         onGoalReached();
@@ -243,10 +247,12 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
 
     const dropAll = () => {
       setStickers(maxDays);
+      playSound('coin');
       onGoalReached?.();
     };
 
     const addFour = () => {
+      playSound('pop');
       setStickers((prev) => {
         const next = Math.min(maxDays, prev + 4);
         if (next >= maxDays) onGoalReached?.();
@@ -305,11 +311,13 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
 
     const dropBall = (idx: number, runs: number) => {
       if (ballsDropped.length !== idx) return;
+      playSound('pop');
       setBallsDropped((prev) => [...prev, runs]);
     };
 
     const handleReadJar = () => {
       setJarRead(true);
+      playSound('chime');
       onGoalReached?.();
     };
 
