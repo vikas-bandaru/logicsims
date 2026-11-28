@@ -75,6 +75,12 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
       playSound('pop');
     };
 
+    const removeTrayItem = (removeIdx: number) => {
+      setPayStatus('idle');
+      setTray((prev) => prev.filter((_, idx) => idx !== removeIdx));
+      playSound('pop');
+    };
+
     const handlePay = () => {
       if (tray.length === 0) return;
       const nextTries = triesCount + 1;
@@ -144,12 +150,16 @@ export const CounterJarEngine: React.FC<CounterJarProps> = ({
                 <span className="text-xs text-slate-400">Tap food below</span>
               ) : (
                 tray.map((item, idx) => (
-                  <span
+                  <button
                     key={idx}
-                    className="px-2 py-1 rounded-xl bg-slate-100 text-sm font-semibold animate-pop"
+                    type="button"
+                    onClick={() => removeTrayItem(idx)}
+                    title="Tap to remove"
+                    className="px-2 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 hover:border-rose-300 border border-transparent text-sm font-semibold animate-pop flex items-center gap-1 transition"
                   >
-                    {item.emoji} ₹{item.price}
-                  </span>
+                    <span>{item.emoji} ₹{item.price}</span>
+                    <span className="text-[10px] text-slate-400">×</span>
+                  </button>
                 ))
               )}
             </div>

@@ -96,6 +96,25 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
       setIsDealing(true);
     };
 
+    const handleDealOneManually = () => {
+      if (isDealing || dealt >= selectedBox) return;
+      const maxFair = selectedBox - (selectedBox % 2);
+      const nextDealt = dealt + 1;
+      playSound('pop');
+      if (nextDealt >= maxFair) {
+        setDealt(selectedBox);
+        setTriedBoxes((prev) => {
+          const nextTried = prev.includes(selectedBox) ? prev : [...prev, selectedBox];
+          if (nextTried.length >= boxes.length && onGoalReached) {
+            onGoalReached();
+          }
+          return nextTried;
+        });
+      } else {
+        setDealt(nextDealt);
+      }
+    };
+
     return (
       <div className="flex flex-col gap-3 w-full">
         {/* Box selector */}
@@ -148,7 +167,13 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
             {isDealing ? (
               <span>Sharing one by one... ({remainingInBox} left in box)</span>
             ) : !isFinished ? (
-              <span>In box: {remainingInBox} laddoos</span>
+              <button
+                type="button"
+                onClick={handleDealOneManually}
+                className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold transition"
+              >
+                Tap box: {remainingInBox} left 🟠
+              </button>
             ) : leftover === 1 ? (
               <span className="text-amber-700 flex items-center gap-1 animate-pop">
                 🟠 1 laddoo left alone! Both twins reach for it.
@@ -235,7 +260,28 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
           ))}
         </div>
 
-        <div className="w-full rounded-2xl border-2 border-slate-200 bg-white p-4 flex flex-wrap gap-2 justify-center items-center min-h-[84px]">
+        <div
+          onClick={() => {
+            if (!paired) {
+              playSound('pop');
+              setPaired(true);
+              onGoalReached?.();
+            }
+          }}
+          role={!paired ? 'button' : undefined}
+          tabIndex={!paired ? 0 : undefined}
+          onKeyDown={(e) => {
+            if (!paired && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              playSound('pop');
+              setPaired(true);
+              onGoalReached?.();
+            }
+          }}
+          className={`w-full rounded-2xl border-2 border-slate-200 bg-white p-4 flex flex-wrap gap-2 justify-center items-center min-h-[84px] ${
+            !paired ? 'cursor-pointer hover:border-emerald-300' : ''
+          }`}
+        >
           {!paired ? (
             Array.from({ length: pairTarget }).map((_, i) => (
               <span key={i} className="text-xl">
@@ -266,6 +312,7 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
         <button
           type="button"
           onClick={() => {
+            playSound('pop');
             setPaired(true);
             onGoalReached?.();
           }}
