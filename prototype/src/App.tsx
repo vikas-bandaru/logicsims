@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Award, BookOpen, Flame, Layers, Zap } from 'lucide-react';
+import { Award, BookOpen, Flame, Layers, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   loadProgress,
   saveProgress,
   LearnerProgress,
   UnitSessionState,
 } from './core/progressStore';
+import { setSoundMuted } from './core/sound';
 import { UNIT_0 } from './content/logic/unit0';
 import { UNIT_1 } from './content/logic/unit1';
 import { LadderMap } from './ui/LadderMap';
@@ -24,6 +25,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     saveProgress(progress);
+    setSoundMuted(Boolean(progress.muted));
   }, [progress]);
 
   const activeUnit =
@@ -106,6 +108,21 @@ export const App: React.FC = () => {
               <Zap className="w-4 h-4 fill-sky-500" />
               {progress.xp} XP
             </span>
+            <button
+              type="button"
+              onClick={() =>
+                setProgress((prev) => ({ ...prev, muted: !prev.muted }))
+              }
+              aria-label={progress.muted ? 'Unmute sounds' : 'Mute sounds'}
+              title={progress.muted ? 'Unmute sounds' : 'Mute sounds'}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+            >
+              {progress.muted ? (
+                <VolumeX className="w-3.5 h-3.5" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+              )}
+            </button>
             {xpBurst !== null && (
               <span className="absolute -bottom-6 right-0 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold shadow animate-pop">
                 +{xpBurst} XP

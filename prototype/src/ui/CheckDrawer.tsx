@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowUp, ArrowDown, CheckCircle2, RotateCcw } from 'lucide-react';
 import { QuestionItem } from '../core/schema';
+import { playSound } from '../core/sound';
 
 interface CheckDrawerProps {
   question: QuestionItem;
@@ -58,8 +59,10 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
 
     if (isRight) {
       setFeedback('correct');
+      playSound('chime');
     } else {
       setFeedback('wrong');
+      playSound('error');
       onWrong(question.stepId, question.replayNote);
     }
   };

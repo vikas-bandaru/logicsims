@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Play } from 'lucide-react';
+import { playSound } from '../core/sound';
 
 export interface SplitterProps {
   mode: string;
@@ -68,6 +69,7 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
     }
 
     const timer = setTimeout(() => {
+      playSound('pop');
       setDealt((d) => d + 1);
     }, 260);
     return () => clearTimeout(timer);

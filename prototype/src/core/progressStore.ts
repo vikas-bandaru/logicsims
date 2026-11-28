@@ -24,6 +24,7 @@ export interface LearnerProgress {
   skinId: SkinId | null;
   xp: number;
   streak: number;
+  muted?: boolean;
   completedUnits: string[];
   unlockedSteps: string[];
   dailySnapDate: string | null;
@@ -36,6 +37,7 @@ const DEFAULT_PROGRESS: LearnerProgress = {
   skinId: null,
   xp: 0,
   streak: 1,
+  muted: false,
   completedUnits: [],
   unlockedSteps: [],
   dailySnapDate: null,
