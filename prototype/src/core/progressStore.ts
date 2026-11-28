@@ -2,6 +2,7 @@ import { SkinId } from './schema';
 
 export interface UnitSessionState {
   phase: string;
+  completedNodes?: string[];
   playGoalMet: boolean;
   predictPick: string | null;
   predictVerified: boolean;

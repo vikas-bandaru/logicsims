@@ -315,6 +315,8 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
   }
 
   // Assemble / Test / Replay view
+  const boxCount = typeof config.testInput === 'number' ? config.testInput : null;
+
   return (
     <div
       className={`rounded-2xl border-2 p-4 bg-white flex flex-col items-center gap-3 transition-all ${
@@ -327,15 +329,20 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
       </div>
 
       {assembleError ? (
-        <div className="flex items-center gap-2 text-rose-700 font-bold text-sm py-3">
+        <div className="flex items-center gap-2 text-rose-700 font-bold text-sm py-3 text-center">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{assembleError}</span>
         </div>
       ) : activeStepAction ? (
-        <div className="py-2 text-center animate-pop">
+        <div className="py-2 text-center animate-pop flex flex-col items-center gap-1">
           <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">
-            Running step: {activeStepAction}
+            Running: {activeStepAction}
           </span>
+          {boxCount !== null && (
+            <span className="text-xs font-bold text-slate-500">
+              Box of {boxCount} laddoos
+            </span>
+          )}
         </div>
       ) : testResult ? (
         <div className="flex items-center gap-2 text-emerald-700 font-extrabold text-sm py-2 animate-pop">
@@ -344,7 +351,7 @@ export const SplitterEngine: React.FC<SplitterProps> = ({
         </div>
       ) : (
         <div className="text-xs font-bold text-slate-500 py-2">
-          Ready to pair & decide
+          {boxCount !== null ? `Box of ${boxCount} laddoos ready` : 'Ready to pair & decide'}
         </div>
       )}
     </div>

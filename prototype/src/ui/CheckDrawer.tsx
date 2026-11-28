@@ -21,9 +21,23 @@ export const CheckDrawer: React.FC<CheckDrawerProps> = ({
   useEffect(() => {
     setSelected(null);
     setSortMap({});
-    setOrderList(question.options ? question.options.map((o) => o.id) : []);
+    if (question.type === 'order' && question.options) {
+      const ids = question.options.map((o) => o.id);
+      const expected = question.correctAnswer as string[];
+      // Deterministically rotate/shuffle until it differs from the sorted answer
+      let shuffled = ids.toReversed();
+      if (
+        shuffled.length > 1 &&
+        expected.every((val, idx) => shuffled[idx] === val)
+      ) {
+        shuffled = [...shuffled.slice(1), shuffled[0]];
+      }
+      setOrderList(shuffled);
+    } else {
+      setOrderList(question.options ? question.options.map((o) => o.id) : []);
+    }
     setFeedback('idle');
-  }, [question.id]);
+  }, [question.id, question.type, question.options, question.correctAnswer]);
 
   const handleSubmit = () => {
     let isRight = false;
