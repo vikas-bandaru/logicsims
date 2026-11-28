@@ -4,6 +4,7 @@ import { LADDER_NODES } from '../content/ladderData';
 
 interface LadderMapProps {
   completedUnits: string[];
+  inProgressUnits: string[];
   dailySnapDone: boolean;
   onCompleteDailySnap: (xp: number) => void;
   onSelectUnit: (unitId: string) => void;
@@ -11,6 +12,7 @@ interface LadderMapProps {
 
 export const LadderMap: React.FC<LadderMapProps> = ({
   completedUnits,
+  inProgressUnits,
   dailySnapDone,
   onCompleteDailySnap,
   onSelectUnit,
@@ -87,6 +89,7 @@ export const LadderMap: React.FC<LadderMapProps> = ({
       <div className="flex flex-col gap-3">
         {LADDER_NODES.map((node) => {
           const isDone = completedUnits.includes(node.id);
+          const isInProgress = !isDone && inProgressUnits.includes(node.id);
           const isAvailable = node.implemented;
 
           return (
@@ -131,7 +134,7 @@ export const LadderMap: React.FC<LadderMapProps> = ({
                 {isAvailable ? (
                   <span className="px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1">
                     <Play className="w-3 h-3 fill-current" />
-                    {isDone ? 'Replay' : 'Start'}
+                    {isDone ? 'Replay' : isInProgress ? 'Resume' : 'Start'}
                   </span>
                 ) : (
                   <Lock className="w-4 h-4 text-slate-400" />

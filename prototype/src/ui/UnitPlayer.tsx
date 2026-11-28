@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, ArrowUp, ArrowDown, Play, Sparkles, Trophy, RotateCcw } from 'lucide-react';
 import { UnitLogicSpec, StepCard } from '../core/schema';
+import { UnitSessionState } from '../core/progressStore';
 import { CounterJarEngine } from '../engines/CounterJarEngine';
 import { SplitterEngine } from '../engines/SplitterEngine';
 import { CheckDrawer } from './CheckDrawer';
@@ -20,6 +21,8 @@ type Phase =
 
 interface UnitPlayerProps {
   unit: UnitLogicSpec;
+  savedState?: UnitSessionState;
+  onSaveState: (unitId: string, state: UnitSessionState) => void;
   onExit: () => void;
   onEarnXp: (amount: number) => void;
   onUnlockStep: (stepId: string) => void;
@@ -28,46 +31,99 @@ interface UnitPlayerProps {
 
 export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   unit,
+  savedState,
+  onSaveState,
   onExit,
   onEarnXp,
   onUnlockStep,
   onComplete,
 }) => {
-  const [phase, setPhase] = useState<Phase>('OPENING_PLAY');
-  const [playGoalMet, setPlayGoalMet] = useState(false);
+  const [phase, setPhase] = useState<Phase>(
+    (savedState?.phase as Phase) ?? 'OPENING_PLAY',
+  );
+  const [playGoalMet, setPlayGoalMet] = useState(savedState?.playGoalMet ?? false);
 
   // Predict state
-  const [predictPick, setPredictPick] = useState<string | null>(null);
-  const [predictVerified, setPredictVerified] = useState(false);
+  const [predictPick, setPredictPick] = useState<string | null>(
+    savedState?.predictPick ?? null,
+  );
+  const [predictVerified, setPredictVerified] = useState(
+    savedState?.predictVerified ?? false,
+  );
 
   // Lesson & check indices
-  const [lessonIdx, setLessonIdx] = useState(0);
-  const [checkIdx, setCheckIdx] = useState(0);
-  const [lessonSimDone, setLessonSimDone] = useState(false);
-  const [deriveDone, setDeriveDone] = useState(false);
+  const [lessonIdx, setLessonIdx] = useState(savedState?.lessonIdx ?? 0);
+  const [checkIdx, setCheckIdx] = useState(savedState?.checkIdx ?? 0);
+  const [lessonSimDone, setLessonSimDone] = useState(savedState?.lessonSimDone ?? false);
+  const [deriveDone, setDeriveDone] = useState(savedState?.deriveDone ?? false);
 
   // Unlocked step cards
-  const [unlockedStepIds, setUnlockedStepIds] = useState<string[]>([]);
+  const [unlockedStepIds, setUnlockedStepIds] = useState<string[]>(
+    savedState?.unlockedStepIds ?? [],
+  );
 
   // Assemble state
-  const [assembleIds, setAssembleIds] = useState<string[]>(() =>
-    unit.steps.toReversed().map((s) => s.id),
+  const [assembleIds, setAssembleIds] = useState<string[]>(
+    () => savedState?.assembleIds ?? unit.steps.toReversed().map((s) => s.id),
   );
   const [assembleError, setAssembleError] = useState<string | null>(null);
   const [activeStepAction, setActiveStepAction] = useState<string | null>(null);
-  const [assemblePassed, setAssemblePassed] = useState(false);
+  const [assemblePassed, setAssemblePassed] = useState(
+    savedState?.assemblePassed ?? false,
+  );
 
   // Test cases state
-  const [testIdx, setTestIdx] = useState(0);
-  const [testPick, setTestPick] = useState<string | null>(null);
-  const [testRunDone, setTestRunDone] = useState(false);
+  const [testIdx, setTestIdx] = useState(savedState?.testIdx ?? 0);
+  const [testPick, setTestPick] = useState<string | null>(savedState?.testPick ?? null);
+  const [testRunDone, setTestRunDone] = useState(savedState?.testRunDone ?? false);
 
   // Checkpoint state
-  const [cpIdx, setCpIdx] = useState(0);
+  const [cpIdx, setCpIdx] = useState(savedState?.cpIdx ?? 0);
 
   // Replay banner & non-punitive mastery combo
   const [replayBanner, setReplayBanner] = useState<string | null>(null);
-  const [combo, setCombo] = useState(0);
+  const [combo, setCombo] = useState(savedState?.combo ?? 0);
+
+  useEffect(() => {
+    if (phase === 'COMPLETE') return;
+    onSaveState(unit.id, {
+      phase,
+      playGoalMet,
+      predictPick,
+      predictVerified,
+      lessonIdx,
+      checkIdx,
+      lessonSimDone,
+      deriveDone,
+      unlockedStepIds,
+      assembleIds,
+      assemblePassed,
+      testIdx,
+      testPick,
+      testRunDone,
+      cpIdx,
+      combo,
+    });
+  }, [
+    unit.id,
+    phase,
+    playGoalMet,
+    predictPick,
+    predictVerified,
+    lessonIdx,
+    checkIdx,
+    lessonSimDone,
+    deriveDone,
+    unlockedStepIds,
+    assembleIds,
+    assemblePassed,
+    testIdx,
+    testPick,
+    testRunDone,
+    cpIdx,
+    combo,
+    onSaveState,
+  ]);
 
   const currentLesson = unit.lessons[lessonIdx];
   const unlockedSteps = unit.steps.filter(

@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Award, BookOpen, Flame, Layers, Zap } from 'lucide-react';
-import { loadProgress, saveProgress, LearnerProgress } from './core/progressStore';
+import {
+  loadProgress,
+  saveProgress,
+  LearnerProgress,
+  UnitSessionState,
+} from './core/progressStore';
 import { UNIT_0 } from './content/logic/unit0';
 import { UNIT_1 } from './content/logic/unit1';
 import { LadderMap } from './ui/LadderMap';
@@ -52,14 +57,32 @@ export const App: React.FC = () => {
     setTimeout(() => setXpBurst(null), 1100);
   };
 
+  const handleSaveUnitState = useCallback(
+    (unitId: string, state: UnitSessionState) => {
+      setProgress((prev) => ({
+        ...prev,
+        unitProgress: {
+          ...prev.unitProgress,
+          [unitId]: state,
+        },
+      }));
+    },
+    [],
+  );
+
   const handleCompleteUnit = (unitId: string, xpEarned: number) => {
-    setProgress((prev) => ({
-      ...prev,
-      xp: prev.xp + xpEarned,
-      completedUnits: prev.completedUnits.includes(unitId)
-        ? prev.completedUnits
-        : [...prev.completedUnits, unitId],
-    }));
+    setProgress((prev) => {
+      const restUnitProgress = { ...prev.unitProgress };
+      delete restUnitProgress[unitId];
+      return {
+        ...prev,
+        xp: prev.xp + xpEarned,
+        completedUnits: prev.completedUnits.includes(unitId)
+          ? prev.completedUnits
+          : [...prev.completedUnits, unitId],
+        unitProgress: restUnitProgress,
+      };
+    });
     setActiveUnitId(null);
   };
 
@@ -95,7 +118,10 @@ export const App: React.FC = () => {
         <main className="flex-1 px-4 pt-4 pb-20 flex flex-col">
           {activeUnit ? (
             <UnitPlayer
+              key={activeUnit.id}
               unit={activeUnit}
+              savedState={progress.unitProgress[activeUnit.id]}
+              onSaveState={handleSaveUnitState}
               onExit={() => setActiveUnitId(null)}
               onEarnXp={handleEarnXp}
               onUnlockStep={handleUnlockStep}
@@ -104,6 +130,7 @@ export const App: React.FC = () => {
           ) : tab === 'learn' ? (
             <LadderMap
               completedUnits={progress.completedUnits}
+              inProgressUnits={Object.keys(progress.unitProgress)}
               dailySnapDone={dailySnapDone}
               onCompleteDailySnap={handleCompleteDailySnap}
               onSelectUnit={(id) => setActiveUnitId(id)}
