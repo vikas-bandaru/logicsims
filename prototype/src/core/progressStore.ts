@@ -27,6 +27,15 @@ export interface MindsetStats {
   claimsDisproved: number;
 }
 
+export interface SavedQuestionSnap {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctOption: string;
+  revealText: string;
+  savedAt: string;
+}
+
 export interface LearnerProgress {
   skinId: SkinId | null;
   xp: number;
@@ -39,6 +48,7 @@ export interface LearnerProgress {
   dailySnapId?: string | null;
   unitProgress: Record<string, UnitSessionState>;
   mindset?: MindsetStats;
+  savedQuestions?: SavedQuestionSnap[];
 }
 
 const STORAGE_KEY = 'logicsims-proto-v1';
@@ -67,6 +77,7 @@ const DEFAULT_PROGRESS: LearnerProgress = {
     bugsHunted: 0,
     claimsDisproved: 0,
   },
+  savedQuestions: [],
 };
 
 export function loadProgress(): LearnerProgress {
