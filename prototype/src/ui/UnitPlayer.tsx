@@ -13,7 +13,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { UnitLogicSpec, StepCard } from '../core/schema';
+import { UnitLogicSpec, StepCard, QuestionItem } from '../core/schema';
 import { MindsetStats, UnitSessionState } from '../core/progressStore';
 import { CounterJarEngine } from '../engines/CounterJarEngine';
 import { SplitterEngine } from '../engines/SplitterEngine';
@@ -44,6 +44,7 @@ interface UnitPlayerProps {
   onEarnXp: (amount: number) => void;
   onUnlockStep: (stepId: string) => void;
   onRecordMindset?: (key: keyof MindsetStats) => void;
+  onSaveQuestionForLater?: (question: QuestionItem) => void;
   onComplete: (unitId: string, xpEarned: number) => void;
 }
 
@@ -57,6 +58,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   onEarnXp,
   onUnlockStep,
   onRecordMindset,
+  onSaveQuestionForLater,
   onComplete,
 }) => {
   const [phase, setPhase] = useState<Phase>(
@@ -636,6 +638,11 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                 setPhase('OPENING_PREDICT');
               }}
               onWrong={handleWrongAnswer}
+              onSaveForLater={(q) => {
+                onSaveQuestionForLater?.(q);
+                setReplayBanner(null);
+                setPhase('OPENING_PREDICT');
+              }}
             />
           </div>
         )}
@@ -774,6 +781,14 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                   setPhase('LESSON_CHECK');
                 }}
                 onWrong={handleWrongAnswer}
+                onSaveForLater={(q) => {
+                  onSaveQuestionForLater?.(q);
+                  setDeriveDone(true);
+                  unlockStep(currentLesson.stepId);
+                  setCheckIdx(0);
+                  setReplayBanner(null);
+                  setPhase('LESSON_CHECK');
+                }}
               />
             ) : (
               <button
@@ -806,6 +821,16 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <CheckDrawer
               question={currentLesson.checks[checkIdx]}
               onWrong={handleWrongAnswer}
+              onSaveForLater={(q) => {
+                onSaveQuestionForLater?.(q);
+                setReplayBanner(null);
+                if (checkIdx + 1 < currentLesson.checks.length) {
+                  setCheckIdx((i) => i + 1);
+                } else {
+                  markNodeComplete(`lesson-${lessonIdx}`);
+                  setPhase('UNIT_PATH');
+                }
+              }}
               onCorrect={() => {
                 if (replayBanner) onRecordMindset?.('comebacks');
                 setReplayBanner(null);
@@ -1128,6 +1153,16 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <CheckDrawer
               question={unit.checkpoint[cpIdx]}
               onWrong={handleWrongAnswer}
+              onSaveForLater={(q) => {
+                onSaveQuestionForLater?.(q);
+                setReplayBanner(null);
+                if (cpIdx + 1 < unit.checkpoint.length) {
+                  setCpIdx((i) => i + 1);
+                } else {
+                  markNodeComplete('checkpoint');
+                  setPhase('COMPLETE');
+                }
+              }}
               onCorrect={() => {
                 if (replayBanner) onRecordMindset?.('comebacks');
                 setReplayBanner(null);
