@@ -3,15 +3,16 @@ import { Award, BookOpen, Flame, Layers, Volume2, VolumeX, Zap } from 'lucide-re
 import {
   loadProgress,
   saveProgress,
+  resetProgress,
   getLocalDateKey,
   LearnerProgress,
   MindsetStats,
   UnitSessionState,
 } from './core/progressStore';
 import { setSoundMuted } from './core/sound';
-import { UNIT_0 } from './content/logic/unit0';
-import { UNIT_1 } from './content/logic/unit1';
+import { UNITS_BY_ID } from './content/logic';
 import { LadderMap } from './ui/LadderMap';
+import { getDailySnapForDate } from './content/dailySnaps';
 import { UnitPlayer } from './ui/UnitPlayer';
 import { BadgesView } from './ui/BadgesView';
 import { ToolboxView } from './ui/ToolboxView';
@@ -24,15 +25,16 @@ export const App: React.FC = () => {
   const [devUnlockAll, setDevUnlockAll] = useState(false);
 
   const today = getLocalDateKey();
-  const dailySnapDone = progress.dailySnapDate === today;
+  const todaySnap = getDailySnapForDate(today, progress.completedUnits);
+  const dailySnapDone =
+    progress.dailySnapDate === today && progress.dailySnapId === todaySnap.id;
 
   useEffect(() => {
     saveProgress(progress);
     setSoundMuted(Boolean(progress.muted));
   }, [progress]);
 
-  const activeUnit =
-    activeUnitId === 'unit-00' ? UNIT_0 : activeUnitId === 'unit-01' ? UNIT_1 : null;
+  const activeUnit = activeUnitId ? UNITS_BY_ID[activeUnitId] ?? null : null;
 
   const handleEarnXp = (amount: number) => {
     const currentDay = getLocalDateKey();
@@ -73,12 +75,13 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const handleCompleteDailySnap = (xp: number) => {
+  const handleCompleteDailySnap = (xp: number, snapId: string) => {
     const currentDay = getLocalDateKey();
     setProgress((prev) => ({
       ...prev,
       xp: prev.xp + xp,
       dailySnapDate: currentDay,
+      dailySnapId: snapId,
       streak: prev.lastActiveDate !== currentDay ? prev.streak + 1 : prev.streak,
       lastActiveDate: currentDay,
     }));
@@ -115,6 +118,13 @@ export const App: React.FC = () => {
     setActiveUnitId(null);
   };
 
+  const handleResetProgress = () => {
+    setProgress(resetProgress());
+    setActiveUnitId(null);
+    setTab('learn');
+    setXpBurst(null);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center">
       <div className="w-full max-w-md min-h-screen flex flex-col bg-slate-50">
@@ -136,18 +146,28 @@ export const App: React.FC = () => {
               {progress.xp} XP
             </span>
             {import.meta.env.DEV && (
-              <button
-                type="button"
-                onClick={() => setDevUnlockAll((v) => !v)}
-                title="Dev-only: unlock all unit nodes for testing"
-                className={`px-2 py-1 rounded-lg border text-[10px] font-extrabold transition ${
-                  devUnlockAll
-                    ? 'bg-violet-600 border-violet-700 text-white'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {devUnlockAll ? 'DEV: Unlocked' : 'DEV: Unlock'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDevUnlockAll((v) => !v)}
+                  title="Dev-only: unlock all unit nodes for testing"
+                  className={`px-2 py-1 rounded-lg border text-[10px] font-extrabold transition ${
+                    devUnlockAll
+                      ? 'bg-violet-600 border-violet-700 text-white'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {devUnlockAll ? 'DEV: Unlocked' : 'DEV: Unlock'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetProgress}
+                  title="Dev-only: clear all saved progress"
+                  className="px-2 py-1 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-[10px] font-extrabold transition"
+                >
+                  DEV: Reset
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -199,7 +219,10 @@ export const App: React.FC = () => {
           ) : tab === 'toolbox' ? (
             <ToolboxView unlockedSteps={progress.unlockedSteps} />
           ) : (
-            <BadgesView progress={progress} />
+            <BadgesView
+              progress={progress}
+              onResetProgress={handleResetProgress}
+            />
           )}
         </main>
 

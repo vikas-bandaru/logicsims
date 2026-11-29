@@ -1,9 +1,10 @@
-import React from 'react';
-import { Lock, Sparkles, CheckCircle2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Lock, Sparkles, CheckCircle2, RotateCcw } from 'lucide-react';
 import { LearnerProgress } from '../core/progressStore';
 
 interface BadgesViewProps {
   progress: LearnerProgress;
+  onResetProgress?: () => void;
 }
 
 interface BadgeDef {
@@ -18,7 +19,11 @@ interface BadgeDef {
   renderEmblem: (unlocked: boolean) => React.ReactNode;
 }
 
-export const BadgesView: React.FC<BadgesViewProps> = ({ progress }) => {
+export const BadgesView: React.FC<BadgesViewProps> = ({
+  progress,
+  onResetProgress,
+}) => {
+  const [confirmReset, setConfirmReset] = useState(false);
   const u0Done = progress.completedUnits.includes('unit-00');
   const u1Done = progress.completedUnits.includes('unit-01');
   const xpPct = Math.min(100, Math.round((progress.xp / 100) * 100));
@@ -358,6 +363,46 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ progress }) => {
           </div>
         ))}
       </div>
+
+      {onResetProgress && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 flex flex-col gap-2">
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="w-full py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-extrabold flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Start Fresh (Clear Progress)</span>
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2 text-center animate-pop">
+              <p className="text-xs font-bold text-slate-700">
+                Clear all XP, streak, badges, and saved unit progress?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-extrabold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmReset(false);
+                    onResetProgress();
+                  }}
+                  className="py-1.5 rounded-xl bg-rose-500 text-white text-xs font-extrabold shadow-[0_3px_0_0_#e11d48]"
+                >
+                  Yes, Start Fresh
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

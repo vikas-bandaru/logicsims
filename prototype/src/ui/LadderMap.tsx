@@ -9,7 +9,7 @@ interface LadderMapProps {
   completedUnits: string[];
   inProgressUnits: string[];
   dailySnapDone: boolean;
-  onCompleteDailySnap: (xp: number) => void;
+  onCompleteDailySnap: (xp: number, snapId: string) => void;
   onSelectUnit: (unitId: string) => void;
 }
 
@@ -34,7 +34,7 @@ export const LadderMap: React.FC<LadderMapProps> = ({
     playSound(snapPick === todaySnap.correctOption ? 'chime' : 'pop');
     setSnapRevealed(true);
     if (!dailySnapDone) {
-      onCompleteDailySnap(10);
+      onCompleteDailySnap(10, todaySnap.id);
     }
   };
 
