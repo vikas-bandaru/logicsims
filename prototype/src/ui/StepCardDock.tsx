@@ -1,19 +1,18 @@
 import React, { useState } from 'react';
 import { GitBranch, Layers } from 'lucide-react';
-import { StepCard } from '../core/schema';
+import { StepCard, UnitLogicSpec } from '../core/schema';
 
 interface StepCardDockProps {
   unlockedSteps: StepCard[];
-  showFlowchartToggle?: boolean;
-  unitId: string;
+  flowchart?: UnitLogicSpec['flowchart'];
 }
 
 export const StepCardDock: React.FC<StepCardDockProps> = ({
   unlockedSteps,
-  showFlowchartToggle = false,
-  unitId,
+  flowchart,
 }) => {
   const [view, setView] = useState<'cards' | 'flowchart'>('cards');
+  const showFlowchartToggle = Boolean(flowchart);
 
   if (unlockedSteps.length === 0) return null;
 
@@ -47,23 +46,29 @@ export const StepCardDock: React.FC<StepCardDockProps> = ({
             </div>
           ))}
         </div>
-      ) : (
+      ) : flowchart ? (
         <div className="flex flex-col items-center gap-1.5 py-2 text-xs font-bold">
           <div className="px-3 py-1 rounded-full bg-slate-200 text-slate-700">Start</div>
-          <span>↓</span>
-          <div className="px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900">Take the number</div>
-          <span>↓</span>
-          <div className="px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900">Pair them up</div>
+          {flowchart.nodes.map((node) => (
+            <React.Fragment key={node}>
+              <span>↓</span>
+              <div className="px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900">{node}</div>
+            </React.Fragment>
+          ))}
           <span>↓</span>
           <div className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300">
-            {unitId === 'unit-01' ? 'Left over?' : 'Decide'}
+            {flowchart.decision}
           </div>
           <div className="flex gap-6 mt-1">
-            <span className="px-2.5 py-1 rounded-lg bg-amber-200 text-amber-950">Yes → Odd</span>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-200 text-emerald-950">No → Even</span>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-200 text-amber-950">
+              {flowchart.yesBranch}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-200 text-emerald-950">
+              {flowchart.noBranch}
+            </span>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 };

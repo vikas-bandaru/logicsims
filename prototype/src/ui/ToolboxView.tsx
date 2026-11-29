@@ -1,14 +1,13 @@
 import React from 'react';
 import { Layers, Lock, Sparkles } from 'lucide-react';
-import { UNIT_0 } from '../content/logic/unit0';
-import { UNIT_1 } from '../content/logic/unit1';
+import { UNITS } from '../content/logic';
 
 interface ToolboxViewProps {
   unlockedSteps: string[];
 }
 
 export const ToolboxView: React.FC<ToolboxViewProps> = ({ unlockedSteps }) => {
-  const units = [UNIT_0, UNIT_1];
+  const units = UNITS;
 
   const totalUnlocked = units.reduce(
     (acc, u) =>

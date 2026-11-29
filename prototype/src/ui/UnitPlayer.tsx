@@ -89,12 +89,22 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   const availableToolboxIds = unit.steps
     .filter(
       (s) =>
-        !s.isDistractor &&
-        (devUnlockAll ||
-          unlockedStepIds.includes(s.id) ||
-          toolboxSteps.includes(s.id)),
+        s.isDistractor ||
+        devUnlockAll ||
+        unlockedStepIds.includes(s.id) ||
+        toolboxSteps.includes(s.id),
     )
     .map((s) => s.id);
+
+  // Shuffled order for Toolbox cards in Assemble so they don't appear in solved order
+  const [shuffledToolboxIds, setShuffledToolboxIds] = useState<string[]>(() => {
+    const ids = unit.steps.map((s) => s.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids;
+  });
 
   // Assemble state & slow step-by-step runner with Pause/Resume
   const [assembleIds, setAssembleIds] = useState<string[]>(
@@ -102,6 +112,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       savedState?.assembleIds ??
       unit.steps
         .filter((s) => s.isDistractor || !availableToolboxIds.includes(s.id))
+        .toReversed()
         .map((s) => s.id),
   );
   const [assembleError, setAssembleError] = useState<string | null>(null);
@@ -117,6 +128,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   const [testIdx, setTestIdx] = useState(savedState?.testIdx ?? 0);
   const [testPick, setTestPick] = useState<string | null>(savedState?.testPick ?? null);
   const [testRunDone, setTestRunDone] = useState(savedState?.testRunDone ?? false);
+  const [testStepIdx, setTestStepIdx] = useState<number | null>(null);
 
   // Checkpoint state
   const [cpIdx, setCpIdx] = useState(savedState?.cpIdx ?? 0);
@@ -212,9 +224,46 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
     setCompletedNodes((prev) => (prev.includes(nodeId) ? prev : [...prev, nodeId]));
   };
 
+  const canonicalSteps = unit.steps
+    .filter((s) => !s.isDistractor)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+
+  // Slow observable step runner for TEST phase
+  useEffect(() => {
+    if (testStepIdx === null) return;
+    playSound('step');
+    const timer = setTimeout(() => {
+      if (testStepIdx + 1 < canonicalSteps.length) {
+        setTestStepIdx(testStepIdx + 1);
+      } else {
+        setTestStepIdx(null);
+        setTestRunDone(true);
+        const tc = unit.testCases[testIdx];
+        const isCorrect = testPick === tc.correctOptionId;
+        playSound(isCorrect ? 'chime' : 'pop');
+        onRecordMindset?.('braveGuesses');
+        if (tc.isCurveball && isCorrect) {
+          onRecordMindset?.('claimsDisproved');
+        }
+        onEarnXp(isCorrect ? tc.xpReward ?? 5 : 5);
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [
+    testStepIdx,
+    canonicalSteps.length,
+    unit.testCases,
+    testIdx,
+    testPick,
+    onRecordMindset,
+    onEarnXp,
+  ]);
+
   const activeStepAction =
     runningStepIdx !== null
       ? unit.steps.find((s) => s.id === assembleIds[runningStepIdx])?.text ?? null
+      : testStepIdx !== null
+      ? canonicalSteps[testStepIdx]?.text ?? null
       : null;
 
   const renderSim = (
@@ -274,34 +323,15 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       return;
     }
 
-    if (unit.id === 'unit-00') {
-      const s1 = assembleIds.indexOf('u0-s1');
-      const s2 = assembleIds.indexOf('u0-s2');
-      const s3 = assembleIds.indexOf('u0-s3');
-      if (s3 < s1) {
+    for (const rule of unit.assemble.orderRules ?? []) {
+      const beforeIdx = assembleIds.indexOf(rule.beforeId);
+      const afterIdx = assembleIds.indexOf(rule.afterId);
+      if (beforeIdx !== -1 && afterIdx !== -1 && afterIdx < beforeIdx) {
         setHadAssembleError(true);
-        setAssembleError(unit.assemble.wrongOrderErrors['solve-before-restate']);
-        return;
-      }
-      if (s3 < s2) {
-        setHadAssembleError(true);
-        setAssembleError(unit.assemble.wrongOrderErrors['solve-before-inputs']);
-        return;
-      }
-    }
-
-    if (unit.id === 'unit-01') {
-      const s1 = assembleIds.indexOf('u1-s1');
-      const s2 = assembleIds.indexOf('u1-s2');
-      const s3 = assembleIds.indexOf('u1-s3');
-      if (s2 < s1) {
-        setHadAssembleError(true);
-        setAssembleError(unit.assemble.wrongOrderErrors['pair-before-take']);
-        return;
-      }
-      if (s3 < s2) {
-        setHadAssembleError(true);
-        setAssembleError(unit.assemble.wrongOrderErrors['decide-before-pair']);
+        setAssembleError(
+          unit.assemble.wrongOrderErrors[rule.errorKey] ||
+            'Check the order of your steps!',
+        );
         return;
       }
     }
@@ -348,6 +378,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   const handleStepBack = () => {
     setReplayBanner(null);
     setRunningStepIdx(null);
+    setTestStepIdx(null);
     setIsPaused(false);
 
     switch (phase) {
@@ -426,6 +457,22 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       setCheckIdx(0);
       setPhase('LESSON_SIM');
     } else if (nodeId === 'assemble') {
+      if (!savedState?.assembleIds && !assemblePassed) {
+        setAssembleIds(
+          unit.steps
+            .filter((s) => !availableToolboxIds.includes(s.id))
+            .toReversed()
+            .map((s) => s.id),
+        );
+      }
+      setShuffledToolboxIds(() => {
+        const ids = unit.steps.map((s) => s.id);
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+        return ids;
+      });
       setAssembleError(null);
       setRunningStepIdx(null);
       setIsPaused(false);
@@ -434,6 +481,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       setTestIdx(0);
       setTestPick(null);
       setTestRunDone(false);
+      setTestStepIdx(null);
       setPhase('TEST');
     } else if (nodeId === 'checkpoint') {
       setCpIdx(0);
@@ -573,9 +621,11 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-600">
               <span>{unit.storyTheme}</span>
-              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold">
-                {unit.engine === 'counter-jar' ? '₹40 Jar vs Tray' : '6, 7, 4, 9 Laddoos'}
-              </span>
+              {unit.opening.noticeBadge && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold">
+                  {unit.opening.noticeBadge}
+                </span>
+              )}
             </div>
             <CheckDrawer
               question={unit.opening.noticeQuestion}
@@ -600,10 +650,14 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               renderSim('canteen-predict')
             ) : (
               <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 flex items-center justify-center gap-2">
-                <span className="text-xl">🟠🟠🟠🟠🟠🟠🟠🟠</span>
-                <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-2 py-1 rounded-lg">
-                  Box of 8
-                </span>
+                {unit.opening.predictVisual && (
+                  <span className="text-xl">{unit.opening.predictVisual}</span>
+                )}
+                {unit.opening.predictBadge && (
+                  <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-2 py-1 rounded-lg">
+                    {unit.opening.predictBadge}
+                  </span>
+                )}
               </div>
             )}
             <div className="rounded-2xl border-2 border-slate-200 bg-white p-4 flex flex-col gap-3">
@@ -789,8 +843,9 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  {unit.steps
-                    .filter((s) => availableToolboxIds.includes(s.id))
+                  {shuffledToolboxIds
+                    .map((id) => unit.steps.find((s) => s.id === id))
+                    .filter((s): s is StepCard => Boolean(s && availableToolboxIds.includes(s.id)))
                     .map((card) => {
                       const isAdded = assembleIds.includes(card.id);
                       return (
@@ -855,8 +910,6 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                         ? 'border-sky-500 bg-sky-50 scale-[1.02] shadow-sm'
                         : justMoved
                         ? 'border-sky-400 bg-sky-50 ring-2 ring-sky-200 scale-[1.01]'
-                        : card.isDistractor
-                        ? 'border-amber-300 bg-amber-50'
                         : 'border-slate-200 bg-slate-50'
                     }`}
                   >
@@ -878,16 +931,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
-                      {card.isDistractor ? (
-                        <button
-                          type="button"
-                          disabled={runningStepIdx !== null}
-                          onClick={() => toggleAssembleCard(id)}
-                          className="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-extrabold disabled:opacity-30"
-                        >
-                          Bin
-                        </button>
-                      ) : isFromToolbox ? (
+                      {isFromToolbox && (
                         <button
                           type="button"
                           disabled={runningStepIdx !== null}
@@ -897,7 +941,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
-                      ) : null}
+                      )}
                     </div>
                   </div>
                 );
@@ -965,9 +1009,9 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
               <span>Test Your Steps</span>
               <div className="flex items-center gap-2">
-                {unit.testCases[testIdx].id === 'u1-t4' && (
+                {unit.testCases[testIdx].isCurveball && (
                   <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold">
-                    Mystery Curveball • +15 XP
+                    Mystery Curveball • +{unit.testCases[testIdx].xpReward ?? 15} XP
                   </span>
                 )}
                 <span>
@@ -978,17 +1022,22 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-bold text-sky-950">
               {unit.testCases[testIdx].story}
             </div>
-            {unit.testCases[testIdx].id === 'u1-t4' && (
+            {(unit.testCases[testIdx].reactionBefore || unit.testCases[testIdx].reactionAfter) && (
               <div
                 className={`rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
                   testRunDone
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900 animate-pop'
+                    ? testPick === unit.testCases[testIdx].correctOptionId
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900 animate-pop'
+                      : 'bg-amber-50 border-amber-200 text-amber-900 animate-pop'
                     : 'bg-purple-50 border-purple-200 text-purple-900'
                 }`}
               >
                 {testRunDone
-                  ? '👧🏻 Banu: "Whoa! Your steps proved 13 really is Odd!"'
-                  : '👧🏻 Banu: "13 looks even to me... or is it? Run your steps to settle it!"'}
+                  ? testPick === unit.testCases[testIdx].correctOptionId
+                    ? unit.testCases[testIdx].reactionAfter
+                    : unit.testCases[testIdx].reactionAfterWrong ??
+                      unit.testCases[testIdx].reactionAfter
+                  : unit.testCases[testIdx].reactionBefore}
               </div>
             )}
             {renderSim(
@@ -1025,36 +1074,43 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               {!testRunDone ? (
                 <button
                   type="button"
-                  disabled={!testPick}
-                  onClick={() => {
-                    setTestRunDone(true);
-                    onRecordMindset?.('braveGuesses');
-                    if (unit.testCases[testIdx].id === 'u1-t4') {
-                      onRecordMindset?.('claimsDisproved');
-                    }
-                    onEarnXp(unit.testCases[testIdx].id === 'u1-t4' ? 15 : 5);
-                  }}
+                  disabled={!testPick || testStepIdx !== null}
+                  onClick={() => setTestStepIdx(0)}
                   className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] disabled:opacity-40"
                 >
-                  Run Steps
+                  {testStepIdx !== null ? 'Running Steps...' : 'Run Steps'}
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (testIdx + 1 < unit.testCases.length) {
-                      setTestIdx((i) => i + 1);
-                      setTestPick(null);
-                      setTestRunDone(false);
-                    } else {
-                      markNodeComplete('test');
-                      setPhase('UNIT_PATH');
-                    }
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
-                >
-                  {testIdx + 1 < unit.testCases.length ? 'Next Test' : 'Done! Back to Unit Path'}
-                </button>
+                <div className="flex flex-col gap-2 animate-pop">
+                  <div
+                    className={`rounded-xl border p-2.5 text-xs font-bold ${
+                      testPick === unit.testCases[testIdx].correctOptionId
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50 border-amber-200 text-amber-900'
+                    }`}
+                  >
+                    {testPick === unit.testCases[testIdx].correctOptionId
+                      ? `✓ Spot on! Sim output: ${unit.testCases[testIdx].expectedOutput}`
+                      : `Sim output: ${unit.testCases[testIdx].expectedOutput} — Good try! The steps proved it.`}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (testIdx + 1 < unit.testCases.length) {
+                        setTestIdx((i) => i + 1);
+                        setTestPick(null);
+                        setTestRunDone(false);
+                        setTestStepIdx(null);
+                      } else {
+                        markNodeComplete('test');
+                        setPhase('UNIT_PATH');
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669]"
+                  >
+                    {testIdx + 1 < unit.testCases.length ? 'Next Test' : 'Done! Back to Unit Path'}
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1117,8 +1173,11 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       {showDock && (
         <StepCardDock
           unlockedSteps={unlockedSteps}
-          showFlowchartToggle={unit.id === 'unit-01' && unlockedSteps.length === 3}
-          unitId={unit.id}
+          flowchart={
+            unit.flowchart && unlockedSteps.length === unit.steps.filter((s) => !s.isDistractor).length
+              ? unit.flowchart
+              : undefined
+          }
         />
       )}
     </div>

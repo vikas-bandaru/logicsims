@@ -23,6 +23,7 @@ export const UNIT_0: UnitLogicSpec = {
       requiredTries: 2,
     },
     noticeSay: 'Some trays worked. Some did not. What decided it?',
+    noticeBadge: '₹40 Jar vs Tray',
     noticeQuestion: {
       id: 'u0-open-notice',
       stepId: 'u0-s1',
@@ -323,6 +324,10 @@ export const UNIT_0: UnitLogicSpec = {
     say: 'Put the three step cards in order, then tap Run Steps to watch the jar solve Riya’s tray.',
     sampleStory: 'Riya has ₹40. Samosa ₹15 + Juice ₹20. Can she buy both?',
     sampleInput: { coins: 40, costs: [15, 20] },
+    orderRules: [
+      { beforeId: 'u0-s1', afterId: 'u0-s3', errorKey: 'solve-before-restate' },
+      { beforeId: 'u0-s2', afterId: 'u0-s3', errorKey: 'solve-before-inputs' },
+    ],
     wrongOrderErrors: {
       'solve-before-restate': 'What am I counting? Say the question first!',
       'solve-before-inputs': 'I need the inputs and output before I can start!',
