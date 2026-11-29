@@ -57,6 +57,11 @@ export interface TestCase {
   predictQuestion: string;
   predictOptions: QuestionOption[];
   correctOptionId: string;
+  isCurveball?: boolean;
+  xpReward?: number;
+  reactionBefore?: string;
+  reactionAfter?: string;
+  reactionAfterWrong?: string;
 }
 
 export interface LessonSpec {
@@ -85,8 +90,11 @@ export interface UnitLogicSpec {
     playSay: string;
     playConfig: Record<string, unknown>;
     noticeSay: string;
+    noticeBadge?: string;
     noticeQuestion: QuestionItem;
     predictSay: string;
+    predictVisual?: string;
+    predictBadge?: string;
     predictCase: TestCase;
     nameSay: string;
     deriveSay: string;
@@ -97,7 +105,14 @@ export interface UnitLogicSpec {
     say: string;
     sampleStory: string;
     sampleInput: unknown;
+    orderRules?: Array<{ beforeId: string; afterId: string; errorKey: string }>;
     wrongOrderErrors: Record<string, string>;
+  };
+  flowchart?: {
+    nodes: string[];
+    decision: string;
+    yesBranch: string;
+    noBranch: string;
   };
   testCases: TestCase[];
   checkpoint: QuestionItem[];

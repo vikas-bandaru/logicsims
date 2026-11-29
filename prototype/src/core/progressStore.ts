@@ -36,6 +36,7 @@ export interface LearnerProgress {
   completedUnits: string[];
   unlockedSteps: string[];
   dailySnapDate: string | null;
+  dailySnapId?: string | null;
   unitProgress: Record<string, UnitSessionState>;
   mindset?: MindsetStats;
 }
@@ -58,6 +59,7 @@ const DEFAULT_PROGRESS: LearnerProgress = {
   completedUnits: [],
   unlockedSteps: [],
   dailySnapDate: null,
+  dailySnapId: null,
   unitProgress: {},
   mindset: {
     braveGuesses: 0,
@@ -95,4 +97,13 @@ export function saveProgress(progress: LearnerProgress): void {
   } catch {
     // ignore storage errors in prototype
   }
+}
+
+export function resetProgress(): LearnerProgress {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage errors in prototype
+  }
+  return { ...DEFAULT_PROGRESS, lastActiveDate: getLocalDateKey() };
 }
