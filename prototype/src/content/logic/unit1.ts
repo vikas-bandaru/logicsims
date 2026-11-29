@@ -17,6 +17,7 @@ export const UNIT_1: UnitLogicSpec = {
       boxes: [6, 7, 4, 9],
     },
     noticeSay: 'Sometimes one laddoo got left behind. When?',
+    noticeBadge: '6, 7, 4, 9 Laddoos',
     noticeQuestion: {
       id: 'u1-open-notice',
       stepId: 'u1-s2',
@@ -32,6 +33,8 @@ export const UNIT_1: UnitLogicSpec = {
       replayNote: '6 and 4 shared fairly, while 7 and 9 left 1 laddoo behind.',
     },
     predictSay: 'Now here is a box of 8 laddoos.',
+    predictVisual: '🟠🟠🟠🟠🟠🟠🟠🟠',
+    predictBadge: 'Box of 8',
     predictCase: {
       id: 'u1-open-predict',
       story: 'Box of 8 laddoos for Anu and Banu.',
@@ -300,11 +303,21 @@ export const UNIT_1: UnitLogicSpec = {
     say: 'Order the 3 real step cards and leave out the distractor ("Count up to 100"), then tap Run Steps.',
     sampleStory: 'Run your steps on a box of 9 laddoos.',
     sampleInput: 9,
+    orderRules: [
+      { beforeId: 'u1-s1', afterId: 'u1-s2', errorKey: 'pair-before-take' },
+      { beforeId: 'u1-s2', afterId: 'u1-s3', errorKey: 'decide-before-pair' },
+    ],
     wrongOrderErrors: {
       'decide-before-pair': 'Nothing to check yet! Pair them up before deciding.',
       'pair-before-take': 'Which box? Take the number first!',
       'distractor-included': '"Count up to 100" is not needed—remove the distractor!',
     },
+  },
+  flowchart: {
+    nodes: ['Take the number', 'Pair them up'],
+    decision: 'Left over?',
+    yesBranch: 'Yes → Odd',
+    noBranch: 'No → Even',
   },
   testCases: [
     {
@@ -354,6 +367,13 @@ export const UNIT_1: UnitLogicSpec = {
         { id: 'Odd', label: 'Odd (The steps say Odd)' },
       ],
       correctOptionId: 'Odd',
+      isCurveball: true,
+      xpReward: 15,
+      reactionBefore:
+        '👧🏻 Banu: "13 looks even to me... or is it? Run your steps to settle it!"',
+      reactionAfter: '👧🏻 Banu: "Whoa! Your steps proved 13 really is Odd!"',
+      reactionAfterWrong:
+        '👧🏻 Banu: "I thought 13 was Even too — good thing the steps checked it for us!"',
     },
   ],
   checkpoint: [
