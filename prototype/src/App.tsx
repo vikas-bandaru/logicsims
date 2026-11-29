@@ -3,6 +3,7 @@ import { Award, BookOpen, Flame, Layers, Volume2, VolumeX, Zap } from 'lucide-re
 import {
   loadProgress,
   saveProgress,
+  getLocalDateKey,
   LearnerProgress,
   UnitSessionState,
 } from './core/progressStore';
@@ -21,7 +22,7 @@ export const App: React.FC = () => {
   const [xpBurst, setXpBurst] = useState<number | null>(null);
   const [devUnlockAll, setDevUnlockAll] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
   const dailySnapDone = progress.dailySnapDate === today;
 
   useEffect(() => {
@@ -33,9 +34,12 @@ export const App: React.FC = () => {
     activeUnitId === 'unit-00' ? UNIT_0 : activeUnitId === 'unit-01' ? UNIT_1 : null;
 
   const handleEarnXp = (amount: number) => {
+    const currentDay = getLocalDateKey();
     setProgress((prev) => ({
       ...prev,
       xp: prev.xp + amount,
+      streak: prev.lastActiveDate !== currentDay ? prev.streak + 1 : prev.streak,
+      lastActiveDate: currentDay,
     }));
     setXpBurst(amount);
     setTimeout(() => setXpBurst(null), 1100);
@@ -51,10 +55,13 @@ export const App: React.FC = () => {
   };
 
   const handleCompleteDailySnap = (xp: number) => {
+    const currentDay = getLocalDateKey();
     setProgress((prev) => ({
       ...prev,
       xp: prev.xp + xp,
-      dailySnapDate: today,
+      dailySnapDate: currentDay,
+      streak: prev.lastActiveDate !== currentDay ? prev.streak + 1 : prev.streak,
+      lastActiveDate: currentDay,
     }));
     setXpBurst(xp);
     setTimeout(() => setXpBurst(null), 1100);
