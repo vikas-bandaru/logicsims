@@ -23,6 +23,12 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ progress }) => {
   const u1Done = progress.completedUnits.includes('unit-01');
   const xpPct = Math.min(100, Math.round((progress.xp / 100) * 100));
   const streakPct = Math.min(100, Math.round((progress.streak / 3) * 100));
+  const mindset = progress.mindset ?? {
+    braveGuesses: 0,
+    comebacks: 0,
+    bugsHunted: 0,
+    claimsDisproved: 0,
+  };
 
   const badges: BadgeDef[] = [
     {
@@ -141,41 +147,119 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ progress }) => {
       ),
     },
     {
-      id: 'edge-hunter',
-      title: 'Edge-Case Hunter',
-      description: 'Catch curveballs like 0, ties, and boundaries (Unit 4+).',
-      unlocked: false,
-      progressText: 'Unlocks in Stage A',
-      progressPct: 0,
+      id: 'brave-guesser',
+      title: 'Brave Guesser',
+      description: 'Predict before running the sim, even when unsure.',
+      unlocked: mindset.braveGuesses >= 1,
+      progressText: mindset.braveGuesses >= 1 ? 'Earned!' : 'Predict 1 sim outcome',
+      progressPct: mindset.braveGuesses >= 1 ? 100 : 0,
       gradient: 'from-violet-400 to-purple-600',
       ringColor: 'border-violet-300 bg-violet-50/70',
-      renderEmblem: () => (
+      renderEmblem: (unlocked) => (
         <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
-          <circle cx="32" cy="32" r="20" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="3" />
-          <circle cx="32" cy="32" r="11" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="3" />
-          <circle cx="32" cy="32" r="4" fill="#94A3B8" />
+          <circle
+            cx="32"
+            cy="32"
+            r="20"
+            fill={unlocked ? '#EDE9FE' : '#E2E8F0'}
+            stroke={unlocked ? '#7C3AED' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <circle
+            cx="32"
+            cy="32"
+            r="11"
+            fill={unlocked ? '#DDD6FE' : '#F1F5F9'}
+            stroke={unlocked ? '#8B5CF6' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <circle cx="32" cy="32" r="4" fill={unlocked ? '#7C3AED' : '#94A3B8'} />
         </svg>
       ),
     },
     {
-      id: 'stage-a-master',
-      title: 'Stage A Architect',
-      description: 'Assemble & prove all Stage A decision algorithms.',
-      unlocked: false,
-      progressText: `${[u1Done].filter(Boolean).length} / 4 units`,
-      progressPct: u1Done ? 25 : 0,
-      gradient: 'from-yellow-400 to-amber-600',
-      ringColor: 'border-amber-300 bg-amber-50/70',
-      renderEmblem: () => (
+      id: 'comeback',
+      title: 'Comeback',
+      description: 'Bounce back and get it right after a sim replay.',
+      unlocked: mindset.comebacks >= 1,
+      progressText: mindset.comebacks >= 1 ? 'Earned!' : 'Recover after 1 replay',
+      progressPct: mindset.comebacks >= 1 ? 100 : 0,
+      gradient: 'from-cyan-400 to-sky-600',
+      ringColor: 'border-cyan-300 bg-cyan-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <path
+            d="M18 34a14 14 0 1 1 6 11"
+            fill="none"
+            stroke={unlocked ? '#0284C7' : '#94A3B8'}
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <polygon
+            points="12,34 24,34 18,24"
+            fill={unlocked ? '#0EA5E9' : '#94A3B8'}
+          />
+        </svg>
+      ),
+    },
+    {
+      id: 'bug-hunter',
+      title: 'Bug Hunter',
+      description: 'Spot and fix a wrong step order in Assemble.',
+      unlocked: mindset.bugsHunted >= 1,
+      progressText: mindset.bugsHunted >= 1 ? 'Earned!' : 'Fix 1 broken step order',
+      progressPct: mindset.bugsHunted >= 1 ? 100 : 0,
+      gradient: 'from-lime-400 to-emerald-600',
+      ringColor: 'border-lime-300 bg-lime-50/70',
+      renderEmblem: (unlocked) => (
+        <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
+          <ellipse
+            cx="32"
+            cy="35"
+            rx="12"
+            ry="15"
+            fill={unlocked ? '#ECFCCB' : '#E2E8F0'}
+            stroke={unlocked ? '#65A30D' : '#94A3B8'}
+            strokeWidth="3"
+          />
+          <circle cx="32" cy="18" r="6" fill={unlocked ? '#84CC16' : '#CBD5E1'} />
+          <line
+            x1="32"
+            y1="23"
+            x2="32"
+            y2="49"
+            stroke={unlocked ? '#65A30D' : '#94A3B8'}
+            strokeWidth="2.5"
+          />
+        </svg>
+      ),
+    },
+    {
+      id: 'steps-dont-lie',
+      title: "Steps Don't Lie",
+      description: "Prove a false claim wrong (like Banu's 13 laddoos).",
+      unlocked: mindset.claimsDisproved >= 1,
+      progressText: mindset.claimsDisproved >= 1 ? 'Earned!' : 'Beat a Mystery Curveball',
+      progressPct: mindset.claimsDisproved >= 1 ? 100 : 0,
+      gradient: 'from-fuchsia-400 to-pink-600',
+      ringColor: 'border-fuchsia-300 bg-fuchsia-50/70',
+      renderEmblem: (unlocked) => (
         <svg viewBox="0 0 64 64" className="w-12 h-12" aria-hidden="true">
           <path
             d="M14 44l4-20 14 10 14-10 4 20H14z"
-            fill="#E2E8F0"
-            stroke="#94A3B8"
+            fill={unlocked ? '#FCE7F3' : '#E2E8F0'}
+            stroke={unlocked ? '#DB2777' : '#94A3B8'}
             strokeWidth="3"
             strokeLinejoin="round"
           />
-          <rect x="14" y="46" width="36" height="6" rx="3" fill="#CBD5E1" />
+          <rect
+            x="14"
+            y="46"
+            width="36"
+            height="6"
+            rx="3"
+            fill={unlocked ? '#EC4899' : '#CBD5E1'}
+          />
         </svg>
       ),
     },
