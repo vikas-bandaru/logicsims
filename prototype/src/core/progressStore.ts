@@ -20,6 +20,13 @@ export interface UnitSessionState {
   combo: number;
 }
 
+export interface MindsetStats {
+  braveGuesses: number;
+  comebacks: number;
+  bugsHunted: number;
+  claimsDisproved: number;
+}
+
 export interface LearnerProgress {
   skinId: SkinId | null;
   xp: number;
@@ -30,6 +37,7 @@ export interface LearnerProgress {
   unlockedSteps: string[];
   dailySnapDate: string | null;
   unitProgress: Record<string, UnitSessionState>;
+  mindset?: MindsetStats;
 }
 
 const STORAGE_KEY = 'logicsims-proto-v1';
@@ -51,6 +59,12 @@ const DEFAULT_PROGRESS: LearnerProgress = {
   unlockedSteps: [],
   dailySnapDate: null,
   unitProgress: {},
+  mindset: {
+    braveGuesses: 0,
+    comebacks: 0,
+    bugsHunted: 0,
+    claimsDisproved: 0,
+  },
 };
 
 export function loadProgress(): LearnerProgress {

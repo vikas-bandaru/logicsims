@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { UnitLogicSpec, StepCard } from '../core/schema';
-import { UnitSessionState } from '../core/progressStore';
+import { MindsetStats, UnitSessionState } from '../core/progressStore';
 import { CounterJarEngine } from '../engines/CounterJarEngine';
 import { SplitterEngine } from '../engines/SplitterEngine';
 import { CheckDrawer } from './CheckDrawer';
@@ -43,6 +43,7 @@ interface UnitPlayerProps {
   onExit: () => void;
   onEarnXp: (amount: number) => void;
   onUnlockStep: (stepId: string) => void;
+  onRecordMindset?: (key: keyof MindsetStats) => void;
   onComplete: (unitId: string, xpEarned: number) => void;
 }
 
@@ -55,6 +56,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
   onExit,
   onEarnXp,
   onUnlockStep,
+  onRecordMindset,
   onComplete,
 }) => {
   const [phase, setPhase] = useState<Phase>(
@@ -103,6 +105,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
         .map((s) => s.id),
   );
   const [assembleError, setAssembleError] = useState<string | null>(null);
+  const [hadAssembleError, setHadAssembleError] = useState(false);
   const [lastMovedAssembleId, setLastMovedAssembleId] = useState<string | null>(null);
   const [runningStepIdx, setRunningStepIdx] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
@@ -176,13 +179,24 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
         setRunningStepIdx(null);
         if (!assemblePassed) {
           setAssemblePassed(true);
+          if (hadAssembleError) {
+            onRecordMindset?.('bugsHunted');
+          }
           playSound('chime');
           onEarnXp(15);
         }
       }
     }, 1400);
     return () => clearTimeout(timer);
-  }, [runningStepIdx, isPaused, assembleIds.length, assemblePassed, onEarnXp]);
+  }, [
+    runningStepIdx,
+    isPaused,
+    assembleIds.length,
+    assemblePassed,
+    hadAssembleError,
+    onRecordMindset,
+    onEarnXp,
+  ]);
 
   const currentLesson = unit.lessons[lessonIdx];
   const unlockedSteps = unit.steps.filter(
@@ -252,6 +266,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       .map((s) => s.id);
 
     if (assembleIds.some((id) => unit.steps.find((s) => s.id === id)?.isDistractor)) {
+      setHadAssembleError(true);
       setAssembleError(
         unit.assemble.wrongOrderErrors['distractor-included'] ||
           'Remove the extra distractor card first!',
@@ -264,10 +279,12 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       const s2 = assembleIds.indexOf('u0-s2');
       const s3 = assembleIds.indexOf('u0-s3');
       if (s3 < s1) {
+        setHadAssembleError(true);
         setAssembleError(unit.assemble.wrongOrderErrors['solve-before-restate']);
         return;
       }
       if (s3 < s2) {
+        setHadAssembleError(true);
         setAssembleError(unit.assemble.wrongOrderErrors['solve-before-inputs']);
         return;
       }
@@ -278,10 +295,12 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       const s2 = assembleIds.indexOf('u1-s2');
       const s3 = assembleIds.indexOf('u1-s3');
       if (s2 < s1) {
+        setHadAssembleError(true);
         setAssembleError(unit.assemble.wrongOrderErrors['pair-before-take']);
         return;
       }
       if (s3 < s2) {
+        setHadAssembleError(true);
         setAssembleError(unit.assemble.wrongOrderErrors['decide-before-pair']);
         return;
       }
@@ -292,6 +311,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
       canonical.every((id, idx) => assembleIds[idx] === id);
 
     if (!isExact) {
+      setHadAssembleError(true);
       setAssembleError('Not quite in order yet — try swapping the cards.');
       return;
     }
@@ -560,6 +580,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
             <CheckDrawer
               question={unit.opening.noticeQuestion}
               onCorrect={() => {
+                if (replayBanner) onRecordMindset?.('comebacks');
                 setReplayBanner(null);
                 onEarnXp(10);
                 setPhase('OPENING_PREDICT');
@@ -615,6 +636,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                   disabled={!predictPick}
                   onClick={() => {
                     setPredictVerified(true);
+                    onRecordMindset?.('braveGuesses');
                     onEarnXp(predictPick === unit.opening.predictCase.correctOptionId ? 10 : 5);
                   }}
                   className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] disabled:opacity-40"
@@ -689,6 +711,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               <CheckDrawer
                 question={currentLesson.deriveCheck}
                 onCorrect={() => {
+                  if (replayBanner) onRecordMindset?.('comebacks');
                   setDeriveDone(true);
                   unlockStep(currentLesson.stepId);
                   onEarnXp(10);
@@ -730,6 +753,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               question={currentLesson.checks[checkIdx]}
               onWrong={handleWrongAnswer}
               onCorrect={() => {
+                if (replayBanner) onRecordMindset?.('comebacks');
                 setReplayBanner(null);
                 awardCheckXp();
                 if (checkIdx + 1 < currentLesson.checks.length) {
@@ -1004,6 +1028,10 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
                   disabled={!testPick}
                   onClick={() => {
                     setTestRunDone(true);
+                    onRecordMindset?.('braveGuesses');
+                    if (unit.testCases[testIdx].id === 'u1-t4') {
+                      onRecordMindset?.('claimsDisproved');
+                    }
                     onEarnXp(unit.testCases[testIdx].id === 'u1-t4' ? 15 : 5);
                   }}
                   className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#0284c7] disabled:opacity-40"
@@ -1045,6 +1073,7 @@ export const UnitPlayer: React.FC<UnitPlayerProps> = ({
               question={unit.checkpoint[cpIdx]}
               onWrong={handleWrongAnswer}
               onCorrect={() => {
+                if (replayBanner) onRecordMindset?.('comebacks');
                 setReplayBanner(null);
                 onEarnXp(10);
                 if (cpIdx + 1 < unit.checkpoint.length) {

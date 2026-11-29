@@ -5,6 +5,7 @@ import {
   saveProgress,
   getLocalDateKey,
   LearnerProgress,
+  MindsetStats,
   UnitSessionState,
 } from './core/progressStore';
 import { setSoundMuted } from './core/sound';
@@ -53,6 +54,24 @@ export const App: React.FC = () => {
         : [...prev.unlockedSteps, stepId],
     }));
   };
+
+  const handleRecordMindset = useCallback((key: keyof MindsetStats) => {
+    setProgress((prev) => {
+      const current = prev.mindset ?? {
+        braveGuesses: 0,
+        comebacks: 0,
+        bugsHunted: 0,
+        claimsDisproved: 0,
+      };
+      return {
+        ...prev,
+        mindset: {
+          ...current,
+          [key]: (current[key] ?? 0) + 1,
+        },
+      };
+    });
+  }, []);
 
   const handleCompleteDailySnap = (xp: number) => {
     const currentDay = getLocalDateKey();
@@ -166,6 +185,7 @@ export const App: React.FC = () => {
               onExit={() => setActiveUnitId(null)}
               onEarnXp={handleEarnXp}
               onUnlockStep={handleUnlockStep}
+              onRecordMindset={handleRecordMindset}
               onComplete={handleCompleteUnit}
             />
           ) : tab === 'learn' ? (
