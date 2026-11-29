@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Check, Lock, Play, Sparkles, Compass, RotateCw } from 'lucide-react';
 import { LADDER_NODES } from '../content/ladderData';
 import { getDailySnapForDate } from '../content/dailySnaps';
-import { getLocalDateKey } from '../core/progressStore';
+import { getLocalDateKey, SavedQuestionSnap } from '../core/progressStore';
 import { playSound } from '../core/sound';
 
 interface LadderMapProps {
   completedUnits: string[];
   inProgressUnits: string[];
   dailySnapDone: boolean;
+  savedQuestions?: SavedQuestionSnap[];
   onCompleteDailySnap: (xp: number, snapId: string) => void;
   onSelectUnit: (unitId: string) => void;
 }
@@ -17,6 +18,7 @@ export const LadderMap: React.FC<LadderMapProps> = ({
   completedUnits,
   inProgressUnits,
   dailySnapDone,
+  savedQuestions = [],
   onCompleteDailySnap,
   onSelectUnit,
 }) => {
@@ -24,11 +26,25 @@ export const LadderMap: React.FC<LadderMapProps> = ({
   const [snapRevealed, setSnapRevealed] = useState(false);
   const [devSnapOffset, setDevSnapOffset] = useState(0);
 
-  const todaySnap = getDailySnapForDate(
+  const baseSnap = getDailySnapForDate(
     getLocalDateKey(),
     completedUnits,
     devSnapOffset,
   );
+  const savedReview =
+    devSnapOffset === 0 && savedQuestions.length > 0 && !dailySnapDone
+      ? savedQuestions[0]
+      : null;
+  const todaySnap = savedReview
+    ? {
+        id: savedReview.id,
+        type: 'Saved Review',
+        prompt: savedReview.prompt,
+        options: savedReview.options,
+        correctOption: savedReview.correctOption,
+        revealText: savedReview.revealText,
+      }
+    : baseSnap;
 
   const handleRunSnap = () => {
     playSound(snapPick === todaySnap.correctOption ? 'chime' : 'pop');
