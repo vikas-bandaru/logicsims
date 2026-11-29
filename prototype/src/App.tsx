@@ -7,8 +7,10 @@ import {
   getLocalDateKey,
   LearnerProgress,
   MindsetStats,
+  SavedQuestionSnap,
   UnitSessionState,
 } from './core/progressStore';
+import { QuestionItem } from './core/schema';
 import { setSoundMuted } from './core/sound';
 import { UNITS_BY_ID } from './content/logic';
 import { LadderMap } from './ui/LadderMap';
@@ -26,8 +28,11 @@ export const App: React.FC = () => {
 
   const today = getLocalDateKey();
   const todaySnap = getDailySnapForDate(today, progress.completedUnits);
+  const hasSavedReview = (progress.savedQuestions?.length ?? 0) > 0;
   const dailySnapDone =
-    progress.dailySnapDate === today && progress.dailySnapId === todaySnap.id;
+    !hasSavedReview &&
+    progress.dailySnapDate === today &&
+    progress.dailySnapId === todaySnap.id;
 
   useEffect(() => {
     saveProgress(progress);
@@ -84,6 +89,7 @@ export const App: React.FC = () => {
       dailySnapId: snapId,
       streak: prev.lastActiveDate !== currentDay ? prev.streak + 1 : prev.streak,
       lastActiveDate: currentDay,
+      savedQuestions: (prev.savedQuestions ?? []).filter((q) => q.id !== snapId),
     }));
     setXpBurst(xp);
     setTimeout(() => setXpBurst(null), 1100);
@@ -124,6 +130,43 @@ export const App: React.FC = () => {
     setTab('learn');
     setXpBurst(null);
   };
+
+  const handleSaveQuestionForLater = useCallback((question: QuestionItem) => {
+    let options = ['Got it!', 'Need another look'];
+    let correctOption = 'Got it!';
+
+    if (
+      (question.type === 'mc' || question.type === 'tf') &&
+      question.options &&
+      typeof question.correctAnswer === 'string'
+    ) {
+      const correctOpt = question.options.find(
+        (o) => o.id === question.correctAnswer,
+      );
+      if (correctOpt) {
+        options = question.options.map((o) => o.label);
+        correctOption = correctOpt.label;
+      }
+    }
+
+    const snap: SavedQuestionSnap = {
+      id: `saved-${question.id}`,
+      prompt: question.prompt,
+      options,
+      correctOption,
+      revealText: question.replayNote,
+      savedAt: getLocalDateKey(),
+    };
+
+    setProgress((prev) => {
+      const existing = prev.savedQuestions ?? [];
+      if (existing.some((q) => q.id === snap.id)) return prev;
+      return {
+        ...prev,
+        savedQuestions: [...existing, snap],
+      };
+    });
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center">
@@ -206,6 +249,7 @@ export const App: React.FC = () => {
               onEarnXp={handleEarnXp}
               onUnlockStep={handleUnlockStep}
               onRecordMindset={handleRecordMindset}
+              onSaveQuestionForLater={handleSaveQuestionForLater}
               onComplete={handleCompleteUnit}
             />
           ) : tab === 'learn' ? (
@@ -213,6 +257,7 @@ export const App: React.FC = () => {
               completedUnits={progress.completedUnits}
               inProgressUnits={Object.keys(progress.unitProgress)}
               dailySnapDone={dailySnapDone}
+              savedQuestions={progress.savedQuestions}
               onCompleteDailySnap={handleCompleteDailySnap}
               onSelectUnit={(id) => setActiveUnitId(id)}
             />
